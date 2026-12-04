@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from '../src/env.ts';
 
 describe('parseEnv', () => {
-  it('aceita a configuração válida e usa a porta padrão', () => {
-    expect(parseEnv({ SUPABASE_URL: 'http://127.0.0.1:54321', SUPABASE_PUBLISHABLE_KEY: 'pk' })).toEqual({
+  it('aceita a configuração válida, usa a porta padrão e tira a barra final da origem', () => {
+    expect(
+      parseEnv({ SUPABASE_URL: 'http://127.0.0.1:54321', SUPABASE_PUBLISHABLE_KEY: 'pk', WEB_ORIGIN: 'http://localhost:5173/' }),
+    ).toEqual({
       SUPABASE_URL: 'http://127.0.0.1:54321',
       SUPABASE_PUBLISHABLE_KEY: 'pk',
+      WEB_ORIGIN: 'http://localhost:5173',
       PORT: 3000,
     });
   });
@@ -19,6 +22,7 @@ describe('parseEnv', () => {
       expect((e as Error).message).not.toContain('nao-e-url');
       expect((e as Error).message).toMatch(/SUPABASE_PUBLISHABLE_KEY/);
       expect((e as Error).message).toMatch(/PORT/);
+      expect((e as Error).message).toMatch(/WEB_ORIGIN/);
     }
   });
 });

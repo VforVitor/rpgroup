@@ -11,6 +11,7 @@ const app = createApp({
   keys: cachedJwks(`${authUrl}/.well-known/jwks.json`),
   issuer: authUrl,
   getOwnProfile: supabaseGetOwnProfile(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+  webOrigin: env.WEB_ORIGIN,
 });
 
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {

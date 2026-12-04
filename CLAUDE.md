@@ -85,5 +85,7 @@ Rode tudo a partir da raiz do repositório. O Supabase local precisa do Docker r
 - Lint, tipos e testes unitários: `npm run lint`, `npm run typecheck`, `npm test`
 - Testes de integração da API (Supabase local rodando, com `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` no ambiente): `npm run test:integration -w @rpgroup/api`
 - API local: copie `apps/api/.env.example` para `apps/api/.env` e rode `npm run dev -w @rpgroup/api` (precisa do Node 26, de `.nvmrc`)
+- Frontend local: copie `apps/web/.env.example` para `apps/web/.env.local` e rode `npm run dev -w @rpgroup/web` (abre em `http://localhost:5173`, a origem que a API libera no CORS por `WEB_ORIGIN`)
+- Build: `npm run build`
 
 Usuários de teste do seed: veja o cabeçalho de `supabase/seed.sql`.

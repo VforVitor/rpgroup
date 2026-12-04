@@ -4,6 +4,8 @@ const envSchema = z.object({
   SUPABASE_URL: z.url(),
   // Chave pública (publishable/anon). O RLS se aplica a tudo o que ela faz.
   SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
+  // Origem do frontend, para o CORS. Sem barra no fim.
+  WEB_ORIGIN: z.url().transform((url) => url.replace(/\/+$/, '')),
   PORT: z.coerce.number().int().positive().default(3000),
 });
 
