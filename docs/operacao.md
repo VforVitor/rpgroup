@@ -50,12 +50,13 @@ Faça na ordem. Ative MFA com app autenticador ou passkey em cada conta **antes*
   - staging: `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` do `rpgroup-staging`; `WEB_ORIGIN=http://localhost:5173`; `VERCEL_PREVIEW_PROJECT` e `VERCEL_PREVIEW_SCOPE` (passo 5);
   - produção: `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` do `rpgroup-prod`; `WEB_ORIGIN` = URL de produção da Vercel, sem barra no fim.
 - [ ] Confira em *Settings* de cada serviço que o Auto-Deploy está desligado.
+- [ ] Mudou uma variável depois? Ela só vale no próximo **deploy**; *Restart service* reaproveita as variáveis do deploy anterior.
 - [ ] Em *Settings → Deploy Hook* de cada serviço, copie a URL do hook. Ela é segredo: quem a tem publica o serviço.
 - [ ] *Account Settings → API Keys*: crie a chave usada no rollback automático (ADR-45). Anote também o id do serviço de produção (`srv-...`, na URL do painel).
 
 ### 5. Vercel
 
-- [ ] *Add New → Project*, importe o repositório com **Root Directory** `apps/web`. O nome do projeto e o slug do escopo (conta ou time) formam as URLs de preview; passe os dois para as variáveis `VERCEL_PREVIEW_*` do staging no Render.
+- [ ] *Add New → Project*, importe o repositório com **Root Directory** `apps/web`. As URLs de preview têm a forma `https://<prefixo>-<hash de 9 caracteres>-<escopo>.vercel.app`. O prefixo **não** é necessariamente o nome do projeto: no `rpgroup-web`, a Vercel usa `rpgroup`. Abra um preview de verdade e copie o prefixo e o slug do escopo para `VERCEL_PREVIEW_PROJECT` e `VERCEL_PREVIEW_SCOPE` do staging no Render.
 - [ ] *Settings → Environment Variables*:
   - **Production:** `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` do `rpgroup-prod`; `VITE_API_URL` = URL do `rpgroup-api`;
   - **Preview:** os mesmos nomes, com os valores do staging.
