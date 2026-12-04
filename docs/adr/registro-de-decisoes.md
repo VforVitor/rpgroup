@@ -1,0 +1,499 @@
+# Assistente de RPG — Registro de decisões
+
+28/09/2026 · Vitor
+
+## Contexto
+
+Este documento registra as decisões de arquitetura do assistente de RPG de mesa: um sistema pessoal que ajuda mestre e jogadores com consulta de regras, histórico da campanha e ações de personagem.
+
+O projeto é pessoal e de estudo. Ele serve para aprender RAG, agentes, evals, fine-tuning e continuous deployment num tema que motiva a continuar. Por ser pessoal, usa livremente material da campanha e de livros de RPG.
+
+Cada decisão segue o formato de ADR (Architecture Decision Record, ou Registro de Decisão de Arquitetura): o que foi decidido, por quê, qual alternativa foi descartada e qual é o custo aceito. O objetivo é que, daqui a meses, dê para entender o motivo de cada escolha sem depender de memória.
+
+Status possíveis: **Aceita** (vale hoje), **Adiada** (boa ideia, fora do MVP), **Substituída** (trocada por outra decisão, que deve ser citada).
+
+Siglas e termos técnicos estão em `docs/glossario.md`.
+
+## Decisões de escopo
+
+### ADR-01 — Tema: assistente de RPG de mesa
+
+**Status:** Aceita
+
+**Decisão:** o projeto é um assistente de RPG de mesa, e não um assistente de regras de negócio de código legado.
+
+**Motivo:** um tema de interesse pessoal aumenta a chance de terminar o projeto. O problema técnico central continua relevante: fazer um LLM operar dentro de regras determinísticas e de um estado consistente sem conseguir corrompê-los.
+
+**Alternativa descartada:** assistente sobre um sistema COBOL legado, mais alinhado ao histórico profissional, porém menos motivador.
+
+**Custo aceito:** o tema pode parecer hobby para recrutadores. Se virar portfólio, a apresentação precisa destacar o problema de engenharia, não o tema.
+
+### ADR-02 — Projeto pessoal, com fontes livres
+
+**Status:** Aceita
+
+**Decisão:** o projeto é privado e usa livremente material da campanha e de livros de RPG.
+
+**Motivo:** liberdade de referências e fontes.
+
+**Custo aceito:** não serve como portfólio público enquanto usar material protegido. Mitigação: a ingestão fica desacoplada da fonte, para que um corpus aberto (como o SRD de D&D) possa substituir o atual numa versão pública.
+
+### ADR-03 — Dois papéis: mestre e jogador
+
+**Status:** Aceita
+
+**Decisão:** o sistema pode ser usado como mestre ou como jogador, com acessos diferentes.
+
+**Motivo:** reflete como a mesa funciona e cria o problema de RAG com controle de acesso.
+
+**Histórico:** chegou a ser removida para simplificar o escopo e depois foi restaurada.
+
+### ADR-04 — Sem rolagem de dados no sistema
+
+**Status:** Aceita
+
+**Decisão:** os dados são rolados fisicamente na mesa. O resultado entra no sistema como input do usuário.
+
+**Motivo:** rolar no app não agrega nada à mesa. Como benefício extra, os testes simplesmente fornecem os resultados.
+
+### ADR-05 — Fine-tuning como experimento delimitado
+
+**Status:** Aceita
+
+**Decisão:** fine-tuning entra apenas num parser que transforma ações do jogador, em texto livre, numa estrutura validada por schema.
+
+**Motivo:** é uma tarefa estreita, frequente e mensurável campo a campo. Isso permite comparar de forma justa um modelo grande com prompt e um modelo pequeno treinado, em qualidade, custo e latência.
+
+**Regra:** o conjunto de teste é escrito à mão, nunca gerado pelo mesmo processo que gera os dados de treino. O resultado "fine-tuning não compensou" é válido.
+
+## Modelo de dados
+
+### ADR-06 — Papel por campanha, não por usuário
+
+**Status:** Aceita
+
+**Decisão:** o papel (mestre ou jogador) fica na tabela `campaign_members`, que liga usuário e campanha.
+
+**Motivo:** a mesma pessoa pode ser mestre de uma campanha e jogador em outra.
+
+**Alternativa descartada:** um campo de papel no usuário, ou uma lista de campanhas embutida nele. Nenhuma das duas guarda o papel em cada campanha.
+
+### ADR-07 — Dois corpora em tabelas separadas
+
+**Status:** Aceita. Refinada pelo ADR-24.
+
+**Decisão:** regras ficam em `rule_chunks`, ligadas ao sistema de regras. Narrativa fica em `campaign_chunks`, ligada à campanha e com visibilidade.
+
+**Motivo:** regras são estáveis, sem segredos e têm resposta correta. Narrativa é cronológica, muda a cada sessão e tem segredos. Chunking, metadados e permissões são diferentes.
+
+**Alternativa descartada:** uma tabela única com colunas opcionais, o que complicaria as políticas de RLS.
+
+**Custo aceito:** duas buscas cujos resultados precisam ser combinados. O agente usa duas ferramentas separadas (`buscar_regras` e `buscar_campanha`) e escolhe qual chamar.
+
+### ADR-08 — Visibilidade desnormalizada no chunk
+
+**Status:** Aceita, sujeita a medição
+
+**Decisão:** a visibilidade (`public` ou `gm_only`) é definida no documento e copiada para cada um dos seus chunks.
+
+**Motivo:** o filtro de visibilidade precisa ser barato junto da busca vetorial.
+
+**Alternativa descartada:** o chunk herdar a visibilidade do documento por join na política de RLS. É mais consistente e pode ser suficiente num volume pequeno.
+
+**Custo aceito:** ao revelar um documento, o documento e todos os seus chunks precisam ser atualizados na mesma transação. Revisar esta decisão depois de medir a performance da versão com join.
+
+### ADR-09 — Granularidade da visibilidade é o documento
+
+**Status:** Aceita
+
+**Decisão:** não existe visibilidade por trecho de chunk. Se um documento mistura conteúdo público e secreto, o mestre divide em dois documentos.
+
+**Motivo:** liberar parte de um chunk complicaria muito o modelo para um ganho pequeno.
+
+### ADR-10 — Ficha de personagem em jsonb
+
+**Status:** Aceita
+
+**Decisão:** a ficha é guardada como `jsonb`, seguindo o schema de ficha já existente.
+
+**Motivo:** o formato da ficha depende do sistema de regras e muda com ele. Uma coluna por atributo seria rígida.
+
+**Custo aceito:** o banco não valida a estrutura; a validação fica na aplicação (por exemplo, com Zod). A ficha só muda por meio de uma ação proposta e aprovada, registrada em `action_proposals`, o que também serve como histórico de auditoria.
+
+### ADR-11 — Modelo de embedding registrado em cada chunk
+
+**Status:** Aceita
+
+**Decisão:** cada chunk guarda o nome do modelo que gerou seu embedding (`embedding_model`).
+
+**Motivo:** vetores de modelos diferentes não são comparáveis. A coluna permite migrar de modelo aos poucos sem misturar vetores incompatíveis na mesma busca.
+
+## Segurança e fluxo de busca
+
+### ADR-12 — Autorização no banco, antes da recuperação
+
+**Status:** Aceita
+
+**Decisão:** o controle de acesso é feito por políticas de RLS no Postgres. Um chunk que o usuário não pode ver nunca sai do banco e nunca chega ao modelo.
+
+**Motivo:** o modelo não é uma fronteira de segurança. Autorização precisa ser determinística e acontecer antes de o dado chegar ao LLM.
+
+**Alternativa descartada:** o modelo recebe todo o conteúdo e um segundo passo avalia se a resposta revela algo não jogado. Foi descartada por quatro razões: o julgamento é probabilístico, o vazamento pode ser indireto, a mensagem de bloqueio revela que existe um segredo, e o modelo pode ser manipulado.
+
+### ADR-13 — Busca sempre com o JWT do usuário
+
+**Status:** Aceita
+
+**Decisão:** toda busca feita em nome de um usuário usa um cliente de banco autenticado com o JWT desse usuário. A chave `service_role` fica restrita a jobs internos de ingestão e indexação.
+
+**Motivo:** a `service_role` ignora o RLS. Uma busca feita com ela devolveria chunks `gm_only` e de outras campanhas, sem nenhum erro visível.
+
+### ADR-14 — Funções de busca como security invoker
+
+**Status:** Aceita
+
+**Decisão:** funções SQL de busca vetorial são declaradas `security invoker`.
+
+**Motivo:** uma função `security definer` roda com as permissões de quem a criou e ignora o RLS de quem a chama.
+
+### ADR-15 — Filtros da aplicação só restringem
+
+**Status:** Aceita
+
+**Decisão:** filtros aplicados pelo código podem reduzir o que o RLS permite, nunca ampliar. Exemplo: o modo "ver como jogador" do mestre adiciona o filtro `visibility = 'public'`.
+
+**Motivo:** o RLS define o limite máximo. Se um filtro da aplicação falhar, o pior caso é o usuário ver o próprio conteúdo.
+
+### ADR-16 — Resposta neutra quando não há resultado
+
+**Status:** Aceita
+
+**Decisão:** quando nada relevante é encontrado, a resposta é idêntica para "não existe" e para "existe, mas é secreto". Resultados acima de um limite de distância são descartados; o limite é definido pelos evals.
+
+**Motivo:** respostas diferentes criariam um canal lateral, permitindo ao jogador mapear onde estão os segredos.
+
+### ADR-17 — Respostas parciais usam só o conteúdo público
+
+**Status:** Aceita
+
+**Decisão:** se a resposta está parcialmente em conteúdo público e parcialmente em secreto, o agente responde apenas com o público.
+
+**Motivo:** a personagem só sabe o que foi revelado. O risco principal é o modelo inventar a parte que falta, mitigado por instruções de responder só com o contexto, citações validadas e evals de fidelidade com contexto incompleto.
+
+**Alternativa descartada:** o agente pedir ao mestre acesso à parte secreta. O agente não sabe que ela existe, e o pedido revelaria ao jogador que há algo escondido.
+
+### ADR-18 — Citações validadas pelo código
+
+**Status:** Aceita
+
+**Decisão:** o modelo devolve a resposta e os ids dos chunks usados. O código confere se cada id está entre os que a busca retornou; citação inventada é tratada como falha.
+
+**Motivo:** o modelo propõe, o código valida. É uma checagem barata contra alucinação de fonte.
+
+### ADR-19 — Separação de conversas e logs sem conteúdo sensível
+
+**Status:** Aceita
+
+**Decisão:** cada conversa pertence a um usuário numa campanha. Os logs registram ids de chunks, distâncias, ferramenta escolhida, tokens e latência, mas não o conteúdo completo dos chunks do mestre. Qualquer cache de respostas inclui o escopo de permissão na chave.
+
+**Motivo:** histórico, cache e logs são caminhos de vazamento que o RLS da busca não cobre.
+
+## Estrutura e recuperação de dados
+
+### ADR-20 — Monorepo com npm workspaces
+
+**Status:** Aceita
+
+**Decisão:** um único repositório com todas as partes do sistema, organizado com npm workspaces. O banco fica em `supabase/`, as aplicações em `apps/` e a documentação em `docs/`.
+
+**Motivo:** backend e frontend vão compartilhar código, como os schemas de validação, que precisam ser idênticos dos dois lados. Um repositório também mantém um único pipeline de CI.
+
+**Alternativas descartadas:** repositórios separados, que exigiriam publicar ou copiar o código compartilhado; ferramentas de monorepo como Nx ou Turborepo, que resolvem problemas de repositórios grandes que este projeto não tem.
+
+### ADR-21 — Relações de personagem como eventos estruturados
+
+**Status:** Aceita
+
+**Decisão:** as interações de um personagem com NPCs e outros jogadores são registradas como eventos estruturados (participantes, descrição, sessão) e consultadas por SQL.
+
+**Motivo:** a pergunta "com quem este personagem interagiu?" tem formato previsível. Uma consulta estruturada é exata, rápida e barata.
+
+**Alternativa descartada:** busca semântica sobre as anotações das sessões, que seria menos precisa para uma pergunta com formato conhecido.
+
+### ADR-22 — Eventos e resumo extraídos das anotações, com aprovação do mestre
+
+**Status:** Aceita
+
+**Decisão:** o mestre escreve ou cola as anotações da sessão. O LLM extrai os eventos e gera um resumo da sessão. O mestre revisa e aprova antes de qualquer registro. A edição manual continua disponível.
+
+**Motivo:** registrar cada evento à mão tende a ser abandonado depois de poucas sessões. Transformar texto livre em dados estruturados é um uso de IA bem justificado, e a aprovação humana impede que erros de extração virem registro.
+
+**Custo aceito:** uma chamada de LLM por sessão registrada e o tempo de revisão do mestre. O resumo é gerado uma vez, no registro, e não a cada consulta.
+
+### ADR-23 — Sessão como entidade
+
+**Status:** Aceita
+
+**Decisão:** o modelo de dados tem uma tabela de sessões. Documentos, eventos, resumos e mudanças de ficha ficam ligados a uma sessão específica.
+
+**Motivo:** vários casos de uso dependem de saber o que aconteceu em cada sessão: o resumo das últimas sessões, as mudanças no personagem por sessão e o histórico de interações.
+
+### ADR-24 — Três camadas: base determinística, IA na entrada, IA na consulta só para perguntas abertas
+
+**Status:** Aceita. Refina o ADR-07; refinada pelo ADR-28.
+
+**Decisão:** as regras do livro são guardadas como entradas estruturadas (cada magia, criatura, classe e condição é um registro com nome, tipo e texto), e os chunks para busca semântica são derivados delas. Consultas por nome e por filtros usam a busca textual do Postgres, sem LLM. O LLM é usado na entrada dos dados (anotações de sessão e extração do livro) e, na consulta, apenas para perguntas abertas: interação entre regras, perguntas sobre a história e perguntas que cruzam fontes.
+
+**Motivo:** a maior parte das consultas aponta para uma entrada específica ou um filtro. Para elas, a busca direta é instantânea, exata e barata, enquanto um LLM seria mais lento e poderia parafrasear errado. A IA fica onde agrega de verdade.
+
+**Alternativa descartada:** usar RAG para todas as consultas.
+
+### ADR-25 — Ferramentas do agente com consultas fixas, sem text-to-SQL
+
+**Status:** Aceita
+
+**Decisão:** o agente acessa dados estruturados por ferramentas com consultas fixas e parâmetros, como `listar_interacoes(personagem, campanha, sessao?)`. O LLM escolhe a ferramenta e preenche os parâmetros, e o código valida os parâmetros por schema antes de executar.
+
+**Motivo:** segurança (o modelo não monta consultas livremente no banco), confiabilidade (evita consultas válidas mas com a lógica errada) e testabilidade (uma consulta fixa é testada uma vez).
+
+**Alternativa descartada:** text-to-SQL, em que o LLM gera a consulta completa. Faz sentido quando as perguntas são imprevisíveis demais para ferramentas fixas, o que não é o caso aqui.
+
+## Primeiro sistema, ingestão e fichas
+
+### ADR-26 — Primeiro sistema: Naruto Shinobi no Sho
+
+**Status:** Aceita
+
+**Decisão:** o MVP implementa um único sistema de regras, o Naruto Shinobi no Sho. O modelo de dados continua preparado para vários sistemas; tudo o que é específico de um sistema (schemas das entradas, schema e validação da ficha, cálculos, prompts, idioma) fica num módulo próprio.
+
+**Motivo:** é o sistema da campanha que o grupo está começando, o que garante usuários, sessões e dúvidas reais para validar o produto e montar os evals. Os livros são PDFs com texto selecionável, em português, sem necessidade de OCR.
+
+**Alternativa descartada:** começar pelo D&D 5e, cujo conteúdo aberto já existe em formato estruturado. Eliminaria a extração, mas deixaria o MVP sem validação real.
+
+**Regra de três:** o módulo não é projetado para ser genérico agora. Ele será refatorado quando o segundo sistema entrar, com base no que os dois casos concretos mostrarem.
+
+### ADR-27 — Idioma da busca textual por sistema de regras
+
+**Status:** Aceita
+
+**Decisão:** o idioma da busca textual do Postgres é definido no sistema de regras e copiado para cada entrada, em vez de fixo no schema.
+
+**Motivo:** os próximos sistemas podem ter livros em outros idiomas. Um idioma fixo faria a busca tratar mal as variações de palavras desses livros.
+
+### ADR-28 — Ingestão do livro determinística, com o LLM como plano B
+
+**Status:** Aceita. Refina o ADR-24.
+
+**Decisão:** as entradas do livro são extraídas por código: os limites vêm dos marcadores internos do PDF, cada página é cortada em duas colunas e os campos são lidos por expressões regulares no padrão "Rótulo: valor". O LLM só é usado em partes irregulares, com a mesma validação por schema. A gravação é idempotente, por upsert com a chave (sistema de regras, caminho no sumário).
+
+**Motivo:** o spike no Livro Básico mostrou estrutura explícita suficiente (658 marcadores até cada efeito e campos padronizados). Código é exato, barato e testável; um LLM seria mais lento, mais caro e poderia errar em silêncio.
+
+**Alternativa descartada:** o LLM extrair todas as entradas, como previa o ADR-24.
+
+**Custo aceito:** tabelas e evoluções descritas no meio do texto podem exigir tratamento específico. O Livro de Hijutsus, com menos marcadores, exige detecção dos títulos das técnicas no texto.
+
+### ADR-29 — Custo de chakra calculado
+
+**Status:** Aceita
+
+**Decisão:** o custo de chakra não é um campo fixo das entradas. O módulo do sistema calcula o custo pela regra geral (igual ao nível usado do poder, Livro Básico p. 86), e só as entradas com exceção guardam um custo próprio. Entradas cuja descrição menciona chakra são marcadas para revisão manual durante a ingestão.
+
+**Motivo:** o livro define a regra geral e registra exceções no texto livre das descrições, incluindo técnicas sem custo. A extração determinística não identifica essas exceções sozinha.
+
+### ADR-30 — Definição do livro separada da técnica do personagem
+
+**Status:** Aceita
+
+**Decisão:** a tabela `character_techniques` liga cada personagem às definições do livro que ele conhece, com o nome personalizado, o nível do poder usado e observações.
+
+**Motivo:** os jogadores dão nomes próprios às técnicas ("Kaminari Dama" é o efeito Canhão do Raiton). Sem essa ligação, uma consulta pelo nome personalizado não encontraria nada no livro.
+
+### ADR-31 — Ficha só com o estado atual, sem importador de PDF
+
+**Status:** Aceita
+
+**Decisão:** a ficha guarda apenas o estado atual do personagem; o planejamento de evolução fica fora do sistema. As fichas existentes são convertidas uma única vez para o schema do módulo, sem um importador de PDF.
+
+**Motivo:** misturar estado e planejamento faria o assistente tratar como adquirido algo que o jogador só planeja. Quanto ao importador: o PDF das fichas atuais não tem campos de formulário, os valores são separados dos rótulos na extração, e converter poucas fichas uma vez custa muito menos do que construir um importador robusto.
+
+## Modelo e segurança
+
+### ADR-32 — Resumo da sessão em tabela separada
+
+**Status:** Aceita
+
+**Decisão:** o resumo de cada sessão fica na tabela `session_summaries`, e não numa coluna da tabela de sessões.
+
+**Motivo:** o RLS controla o acesso por linha, não por coluna. A sessão é visível para todos os membros, mas o resumo só pode ser visto pelos jogadores depois de aprovado. Dados com regras de visibilidade diferentes precisam ficar em linhas diferentes.
+
+### ADR-33 — Eventos nascem ocultos e propostos
+
+**Status:** Aceita
+
+**Decisão:** eventos extraídos das anotações nascem com visibilidade `gm_only` e status `proposed`. O mestre decide o que aprovar e o que publicar.
+
+**Motivo:** padrão seguro. A extração não sabe o que é segredo, e o mestre tende a aprovar muitos eventos de uma vez depois da sessão. Com esse padrão, um descuido esconde uma informação (inofensivo e corrigível) em vez de vazar um segredo (irreversível).
+
+### ADR-34 — Assistente somente leitura no MVP
+
+**Status:** Aceita
+
+**Decisão:** as ferramentas do assistente só consultam. Mudanças de ficha, eventos e decisões passam pela interface, com aprovação.
+
+**Motivo:** limita o estrago de um prompt injection: uma instrução maliciosa num documento não consegue alterar o sistema.
+
+**Custo aceito:** o risco de respostas manipuladas e de vazamento pela interface continua e precisa de outras defesas (ADR-37).
+
+### ADR-35 — Decisões do mestre por campanha, com precedência sobre o livro
+
+**Status:** Aceita, com detalhes pendentes do questionário do mestre
+
+**Decisão:** as decisões do mestre sobre regras ficam em `campaign_rulings`, ligadas à campanha e, quando existir, à entrada do livro a que se referem. Dentro da campanha, a decisão prevalece sobre o texto do livro, e a resposta cita as duas fontes. Decisões nascem públicas e podem ser propostas pela extração das anotações, sempre com aprovação do mestre.
+
+**Motivo:** uma resposta que segue o livro contra uma decisão da mesa é tecnicamente correta e errada para aquela campanha, e isso destrói a confiança dos jogadores. A ligação direta com a entrada garante que a decisão seja encontrada sempre que a regra for consultada, sem depender da busca semântica. No grupo, as decisões valem só para a mesa em que foram tomadas.
+
+**Pendente:** decisões que valem só para uma cena, decisões ocultas dos jogadores e a forma de exibição.
+
+### ADR-36 — Jobs sem usuário consultam como cada destinatário
+
+**Status:** Aceita
+
+**Decisão:** um processo interno que precise ler dados para entregar a usuários (por exemplo, um resumo enviado por e-mail) executa as consultas assumindo a identidade de cada destinatário, para que o RLS se aplique.
+
+**Motivo:** filtrar no código duplicaria as regras de permissão, que passariam a existir no RLS e no job. As duas cópias divergiriam com o tempo, e o job vazaria ou esconderia dados sem que ninguém percebesse.
+
+**Alternativa descartada:** usar a `service_role` e filtrar no código.
+
+### ADR-37 — Respostas do assistente não carregam conteúdo externo
+
+**Status:** Aceita
+
+**Decisão:** a interface exibe as respostas do assistente sem carregar imagens ou outros recursos de endereços externos.
+
+**Motivo:** um texto injetado pode induzir o modelo a gerar uma imagem em Markdown cuja URL contém dados da conversa. Ao carregar a imagem, o navegador enviaria esses dados para um servidor externo, sem nenhuma ferramenta envolvida e sem nenhuma gravação no banco.
+
+## Stack e hospedagem
+
+### ADR-38 — Frontend em React com Vite
+
+**Status:** Aceita
+
+**Decisão:** o frontend é uma SPA (single page application, a aplicação que roda inteira no navegador) em React, com Vite como ferramenta de build, na pasta `apps/web` do monorepo. Ele consome o backend separado, que concentra o agente, a extração e a busca.
+
+**Motivo:** a interface do projeto é modesta (busca, chat com streaming, formulários e filas de aprovação), e tanto Angular quanto React resolvem bem. A decisão foi de carreira e aprendizado:
+
+- React domina as vagas de frontend e full-stack, principalmente em empresas que constroem produtos com IA, que são o alvo da busca de emprego.
+- O posicionamento buscado é "full-stack TypeScript com foco em IA". O currículo já tem anos de evidência em Angular; um projeto sério em React mostra amplitude.
+- O ecossistema de bibliotecas e exemplos para interfaces de IA é mais concentrado em React.
+- O projeto serve também como prática para entrevistas de React.
+
+**Alternativas descartadas:**
+
+- **Angular:** é a especialidade do desenvolvedor e reduziria a carga de aprendizado, mas acrescentaria pouco ao currículo e tem um ecossistema menor para interfaces de IA.
+- **Next.js:** renderização no servidor, Server Components e otimização para buscadores resolvem problemas de sites públicos, que uma aplicação privada atrás de login não tem. Com o backend separado, o Next.js ficaria subutilizado ou passaria a absorver lógica do backend, misturando camadas. Também tem curva de aprendizado própria e prende mais o projeto ao ecossistema da Vercel.
+
+**Custo aceito:** carga dupla de aprendizado (React e IA ao mesmo tempo), mitigada pela experiência prévia com React e pela simplicidade da interface.
+
+### ADR-39 — Backend em Hono, rodando em Node como servidor contínuo
+
+**Status:** Aceita
+
+**Decisão:** o backend usa o framework Hono, executado em Node como um servidor contínuo (não como função serverless), na pasta `apps/api` do monorepo.
+
+**Motivo:**
+
+- As duas necessidades centrais do backend são de primeira classe no Hono: streaming por SSE (Server-Sent Events) para as respostas do assistente e validação com Zod, com middleware oficial.
+- O backend é pequeno (algumas rotas, o loop do agente e a verificação do JWT do Supabase); um ecossistema grande de plugins não faria diferença.
+- O Hono usa as APIs de requisição e resposta dos padrões web, o mesmo modelo do `fetch`, conhecimento que vale em qualquer runtime.
+
+**Por que servidor contínuo:** o loop do agente, com até cinco chamadas de ferramenta e a geração em streaming, pode levar dezenas de segundos. Funções serverless costumam ter limite de duração; um servidor contínuo elimina esse problema.
+
+**Alternativas descartadas:**
+
+- **Fastify:** mais maduro, mas o SSE depende de um plugin ainda em amadurecimento e a integração com Zod é mantida pela comunidade. Uma versão maior (v6) está em alfa.
+- **NestJS:** estrutura pesada (módulos, injeção de dependência) para um backend pequeno.
+- **Backend dentro do frontend (Next.js):** descartado no ADR-38.
+
+**Custo aceito:** o Hono é mais novo e tem ecossistema menor. Necessidades pouco comuns podem não ter plugin pronto.
+
+### ADR-40 — Hospedagem: frontend na Vercel, backend no Render
+
+**Status:** Aceita
+
+**Decisão:** o frontend (SPA estática) fica na Vercel. O backend fica no Render: plano gratuito durante o desenvolvimento e plano pago de entrada quando o sistema passar a ser usado nas sessões. O banco fica no Supabase.
+
+**Motivo:**
+
+- A Vercel oferece hospedagem estática gratuita e preview automático por Pull Request, e já é conhecida.
+- O Render é simples de operar e já é conhecido. O plano gratuito desliga o serviço após um período sem uso e leva dezenas de segundos para acordar, o que é aceitável no desenvolvimento e inaceitável numa sessão mensal, quando o serviço estaria sempre desligado no início.
+
+**Segurança — considerado o incidente da Vercel de abril de 2026**, que expôs variáveis de ambiente não marcadas como sensíveis a partir do comprometimento de uma ferramenta de terceiros com acesso OAuth:
+
+- O frontend não guarda segredos. Suas únicas configurações (URL do backend, URL do Supabase e chave anon) já são públicas no bundle. Os segredos (chave do provedor de LLM e `service_role`) ficam só no backend, no Render.
+- O risco que sobra é a publicação de um bundle alterado, capaz de capturar o JWT dos usuários. Ele existe em qualquer provedor, e é mitigado por:
+  - MFA com app autenticador ou passkey no GitHub, na Vercel, no Render e no Supabase;
+  - revisão das integrações OAuth de terceiros nessas contas e na conta Google;
+  - deploy apenas a partir do repositório;
+  - Deployment Protection nos previews;
+  - Content Security Policy (CSP) restringindo para onde a página pode enviar dados.
+
+**Alternativas descartadas:**
+
+- **Frontend também no Render:** reduziria o número de contas e integrações, mas concentraria tudo num provedor, e os recursos de preview por PR para sites estáticos precisariam ser verificados. Troca marginal.
+- **Railway e Fly.io para o backend:** custos próximos ou menores, mas o Railway cobra containers ociosos e o Fly.io exige mais configuração e operação.
+
+**Pendente:** confirmar a regra atual de pausa por inatividade dos projetos gratuitos do Supabase, que pode afetar um uso mensal.
+
+### ADR-41 — Staging único no lugar de preview completo por Pull Request
+
+**Status:** Aceita. Altera os critérios da Fase 1.
+
+**Decisão:** cada Pull Request ganha um preview do frontend na Vercel, apontando para um único ambiente de staging (um backend e um projeto Supabase só para testes). Não há backend nem banco separados por PR. Os testes de banco (migrações do zero, RLS e isolamento) continuam rodando no CI contra o Supabase local.
+
+**Motivo:** um ambiente completo por PR (backend e banco próprios) é caro e trabalhoso para um projeto pessoal com um desenvolvedor. O CI já garante as migrações e as permissões; o staging cobre o teste manual integrado.
+
+**Custo aceito:** dois PRs abertos ao mesmo tempo compartilham o staging, e uma migração de um PR pode afetar o teste de outro. Com um desenvolvedor, isso é raro e controlável.
+
+**Revisitar:** se o projeto ganhar outros contribuidores ou os conflitos no staging se tornarem frequentes.
+
+## Integridade dos dados
+
+### ADR-42 — Consistência do campaign_id garantida por chaves estrangeiras compostas
+
+**Status:** Aceita
+
+**Decisão:** toda tabela filha que repete o `campaign_id` do pai (ou o `ruleset_id`, no caso de `rule_chunks`) usa uma chave estrangeira composta `(pai_id, campaign_id)` apontando para `unique (id, campaign_id)` no pai. `event_participants` ganha `campaign_id`. Em `campaign_chunks`, o par genérico `source_kind`/`source_id` é trocado por três colunas de fonte (`document_id`, `summary_session_id`, `ruling_id`), com a restrição de que exatamente uma esteja preenchida, cada uma com a sua chave composta.
+
+**Motivo:** a coluna é repetida de propósito, para que as políticas de RLS filtrem sem join. Mas ela é a coluna da qual depende o controle de acesso: um filho com `campaign_id` diferente do pai ficaria visível para os membros da campanha errada. Uma garantia que depende do código falha com o primeiro bug; a chave composta faz o banco rejeitar a linha divergente.
+
+**Alternativas descartadas:**
+
+- **Confiar na aplicação:** mantém a regra de segurança fora do banco, contra o ADR-12.
+- **Triggers que copiam o `campaign_id` do pai:** funcionam, mas escondem lógica e são mais difíceis de testar que uma restrição declarada.
+- **Remover a coluna repetida e filtrar por join:** mais consistente, porém encarece as políticas de RLS, especialmente junto da busca vetorial.
+
+**Custo aceito:** um `unique (id, campaign_id)` redundante em cada tabela pai e chaves mais longas.
+
+**Fora do banco:** a referência de técnicas e decisões a `rule_entries` não verifica o sistema de regras da campanha (sem impacto em acesso, validada na aplicação), e a visibilidade copiada nos chunks (ADR-08), coberta por teste.
+
+**Verificação:** o schema da arquitetura 2.1 foi executado num Postgres 16 descartável, na ordem do documento, e as restrições rejeitaram uma mudança de ficha com campanha divergente e um chunk com duas fontes.
+
+## Adiado e em aberto
+
+O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`. O resto fica para depois, quando os evals mostrarem necessidade.
+
+| Item | Status | Observação |
+| --- | --- | --- |
+| Visibilidade privada por personagem | Adiada | Visível só para o dono do personagem e para o mestre. |
+| Revelação guiada pelo progresso da campanha | Adiada | O sistema sugere liberar documentos de sessões já jogadas; o mestre decide. |
+| Botão "perguntar ao mestre" | Adiada | Iniciado pelo jogador, sem canal lateral. |
+| Alerta ao mestre sobre temas perguntados | Adiada | Exige um caminho privilegiado isolado e auditado. |
+| Busca híbrida e reranking | Adiada | Só se os evals mostrarem que a busca vetorial não basta. |
+| Filtros por metadado (sessão, personagem) | Adiada | Primeiro passo antes de qualquer abordagem com grafos. |
+| Versão pública com corpus aberto | Adiada | Depende da ingestão desacoplada da fonte (ADR-02). |
+
+**Questões em aberto:**
+
+- [ ] Desnormalizar a visibilidade (ADR-08) compensa, ou o join tem performance suficiente no volume real?
+- [ ] Qual limite de distância descarta resultados irrelevantes (ADR-16)?
+- [ ] Onde roda o fine-tuning: API de provedor ou modelo aberto com LoRA (técnica que treina só pequenas matrizes adicionais, sem alterar o modelo inteiro)? Verificar opções e preços atuais.

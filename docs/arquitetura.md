@@ -1,0 +1,499 @@
+# Arquitetura — Assistente de RPG de mesa
+
+**Versão 2.1.** As decisões citadas estão detalhadas em `docs/adr/`. A versão 2.1 incorpora a stack decidida (ADRs 38 a 41), reordena o modelo de dados na ordem em que as migrações precisam criar as tabelas e garante no banco a consistência do `campaign_id` (ADR-42). Mudanças da versão 2 em relação à 1: idioma por sistema de regras, hierarquia das entradas do livro, técnicas do personagem, decisões do mestre, ingestão determinística do livro, custo de chakra calculado, fichas sem importador de PDF e novos pontos de segurança.
+
+## 1. Visão geral
+
+O sistema tem quatro componentes em execução:
+
+- **Frontend:** a interface usada por mestres e jogadores no navegador. SPA em React com Vite, hospedada na Vercel (ADR-38, ADR-40).
+- **Backend:** recebe todas as requisições, executa a busca direta, o assistente e os fluxos de ingestão. É o único componente que conversa com o provedor de LLM, porque a chave da API e as regras de negócio ficam no servidor. Hono em Node, como servidor contínuo, hospedado no Render (ADR-39, ADR-40). As respostas do assistente chegam ao frontend em streaming por SSE (Server-Sent Events).
+- **Supabase:** autenticação, Postgres com pgvector e as políticas de RLS (Row Level Security), que fazem o controle de acesso.
+- **Provedor de LLM e de embeddings:** gera respostas, extrai dados estruturados das anotações e cria os embeddings usados na busca semântica.
+
+```mermaid
+flowchart LR
+  FE["Frontend: React + Vite (Vercel)"] --> BE["Backend: Hono em Node (Render)"]
+  BE -->|JWT do usuário| DB[(Supabase: Postgres + pgvector + RLS)]
+  BE --> LLM[Provedor de LLM e embeddings]
+  JOB[Script de ingestão do livro] -->|service_role| DB
+```
+
+O script de ingestão do livro é o único caminho que usa a chave `service_role`, que ignora o RLS (ADR-13). Tudo que é feito em nome de um usuário passa pelo JWT dele: o token que identifica quem está autenticado.
+
+## 2. As três camadas
+
+A organização segue o ADR-24:
+
+1. **Base determinística:** entradas de regras estruturadas, decisões do mestre, fichas, técnicas dos personagens, sessões, eventos, histórico de mudanças e controle de acesso. Nenhuma chamada de LLM.
+2. **IA na entrada dos dados:** extração de eventos, resumo e decisões de regra a partir das anotações de sessão, com validação por schema e aprovação do mestre. A extração do livro é determinística; o LLM é plano B para partes irregulares (ADR-28).
+3. **IA na consulta:** o assistente, usado apenas para perguntas abertas.
+
+## 3. Modelo de dados
+
+### 3.1 Identidade, campanhas e sessões
+
+```sql
+create table profiles (
+  id           uuid primary key references auth.users(id),
+  display_name text not null
+);
+
+create table rulesets (
+  id       uuid primary key default gen_random_uuid(),
+  name     text not null,
+  language regconfig not null default 'portuguese'  -- idioma da busca textual (ADR-27)
+);
+
+create table campaigns (
+  id         uuid primary key default gen_random_uuid(),
+  ruleset_id uuid not null references rulesets(id),
+  name       text not null,
+  created_at timestamptz not null default now()
+);
+
+create type member_role   as enum ('gm', 'player');
+create type visibility    as enum ('public', 'gm_only');
+create type review_status as enum ('proposed', 'approved', 'rejected');
+
+create table campaign_members (
+  campaign_id uuid references campaigns(id) on delete cascade,
+  user_id     uuid references profiles(id),
+  role        member_role not null,
+  primary key (campaign_id, user_id)
+);
+
+create table sessions (
+  id          uuid primary key default gen_random_uuid(),
+  campaign_id uuid not null references campaigns(id) on delete cascade,
+  number      int not null,
+  played_on   date,
+  unique (campaign_id, number),
+  unique (id, campaign_id)  -- alvo das FKs compostas (ADR-42)
+);
+
+create table session_summaries (
+  session_id  uuid primary key,
+  campaign_id uuid not null,
+  content     text not null,
+  status      review_status not null default 'proposed',
+  approved_at timestamptz,
+  unique (session_id, campaign_id),
+  foreign key (session_id, campaign_id)
+    references sessions(id, campaign_id) on delete cascade
+);
+```
+
+O resumo fica numa tabela separada da sessão porque o RLS controla o acesso por **linha**, não por coluna (ADR-32). A sessão é visível para todos os membros; o resumo só é visível para os jogadores depois de aprovado.
+
+### 3.2 Regras do sistema
+
+```sql
+create table rule_entries (
+  id          uuid primary key default gen_random_uuid(),
+  ruleset_id  uuid not null references rulesets(id),
+  parent_id   uuid references rule_entries(id),  -- ex.: o efeito Canhão pertence ao poder Raiton
+  kind        text not null,    -- 'power', 'effect', 'aptitude', 'creature', 'condition', 'rule'...
+  name        text not null,
+  source_path text not null,    -- caminho no sumário do livro; chave natural da ingestão
+  source      text not null,    -- livro e página, para citação
+  data        jsonb not null,   -- campos estruturados; variam por tipo e por sistema
+  body        text not null,    -- texto da entrada, como no livro
+  language    regconfig not null,
+  search      tsvector generated always as
+                (to_tsvector(language, name || ' ' || body)) stored,
+  unique (ruleset_id, source_path),
+  unique (id, ruleset_id)  -- alvo das FKs compostas (ADR-42)
+);
+create index on rule_entries using gin (search);
+
+create table rule_chunks (
+  id              uuid primary key default gen_random_uuid(),
+  entry_id        uuid not null,
+  ruleset_id      uuid not null,
+  content         text not null,
+  embedding       vector(1536),  -- dimensão depende do modelo de embedding escolhido
+  embedding_model text not null,
+  foreign key (entry_id, ruleset_id)
+    references rule_entries(id, ruleset_id) on delete cascade
+);
+```
+
+Cada entrada de regra é a unidade de consulta direta. A coluna `search` é um `tsvector`: o texto pré-processado para a busca textual do Postgres (full-text search), que encontra palavras considerando variações como plural. O índice GIN é o tipo de índice que torna essa busca rápida. O idioma vem do sistema de regras e é copiado para cada entrada, para que a coluna gerada possa usá-lo (ADR-27).
+
+A hierarquia do livro (poder → efeito) fica em `parent_id`, reproduzindo o sumário interno do PDF. A coluna `source_path` guarda esse caminho ("Poderes > Raiton > Efeitos de Nível 2 > Lâmina de Raios") e é a chave que torna a ingestão idempotente (ADR-28).
+
+Os campos específicos de cada tipo ficam em `data`, validados pelos schemas do módulo do sistema de regras. Para os efeitos do Shinobi no Sho: nível do efeito, disponível para, pré-requisito, ação, alcance, alvo, dano e duração, todos opcionais. O **custo de chakra não é um campo fixo**: é calculado pelo módulo do sistema (por regra geral, igual ao nível usado), e só as entradas com exceção guardam um valor próprio em `data` (ADR-29).
+
+Os chunks para busca semântica são derivados das entradas (ADR-24).
+
+### 3.3 Personagens, técnicas e histórico de mudanças
+
+```sql
+create type character_kind as enum ('pc', 'npc');
+
+create table characters (
+  id            uuid primary key default gen_random_uuid(),
+  campaign_id   uuid not null references campaigns(id) on delete cascade,
+  kind          character_kind not null,
+  owner_user_id uuid references profiles(id),         -- dono do PC; nulo em NPCs
+  name          text not null,
+  visibility    visibility not null default 'public',  -- NPC secreto = 'gm_only'
+  sheet         jsonb,                                 -- estado atual, validado pelo código
+  unique (id, campaign_id)  -- alvo das FKs compostas (ADR-42)
+);
+
+create table character_techniques (
+  id           uuid primary key default gen_random_uuid(),
+  character_id uuid not null,
+  campaign_id  uuid not null,
+  entry_id     uuid not null references rule_entries(id),  -- a definição no livro
+  custom_name  text,        -- ex.: 'Kaminari Dama' para o efeito Canhão
+  power_level  int,         -- nível do poder com que o personagem usa a técnica
+  notes        text,
+  foreign key (character_id, campaign_id)
+    references characters(id, campaign_id) on delete cascade
+);
+
+create table character_changes (
+  id           uuid primary key default gen_random_uuid(),
+  character_id uuid not null,
+  campaign_id  uuid not null,
+  session_id   uuid,
+  change       jsonb not null,   -- o que muda na ficha ou nas técnicas, validado por schema
+  reason       text,             -- ex.: "subiu para o nível 5"
+  status       review_status not null default 'proposed',
+  proposed_by  uuid not null references profiles(id),
+  decided_by   uuid references profiles(id),
+  decided_at   timestamptz,
+  foreign key (character_id, campaign_id)
+    references characters(id, campaign_id) on delete cascade,
+  foreign key (session_id, campaign_id)
+    references sessions(id, campaign_id)
+);
+```
+
+PCs são os personagens dos jogadores; NPCs são os personagens controlados pelo mestre. NPCs ficam na mesma tabela para que eventos possam referenciar qualquer personagem da mesma forma.
+
+**A ficha guarda só o estado atual** do personagem (ADR-31). O planejamento de evolução fica fora do sistema, para que o assistente nunca trate como adquirido algo que o jogador só planeja.
+
+**A definição do livro e a técnica do personagem são coisas separadas** (ADR-30). O livro define o efeito Canhão; o personagem conhece esse efeito com um nome próprio, por meio de um poder e num certo nível. Sem essa separação, uma pergunta pelo nome que o jogador deu à técnica não encontraria nada no livro.
+
+A ficha e as técnicas só mudam por meio de uma mudança aprovada. A aprovação atualiza o status da mudança e aplica o efeito **na mesma transação**, depois que o código valida o resultado contra as regras do sistema. As mudanças aprovadas formam o histórico de cada personagem (caso de uso 2).
+
+As fichas existentes entram no sistema por uma **conversão única** para o schema do módulo, sem importador de PDF (ADR-31).
+
+### 3.4 Documentos da campanha
+
+```sql
+create table campaign_documents (
+  id           uuid primary key default gen_random_uuid(),
+  campaign_id  uuid not null references campaigns(id) on delete cascade,
+  session_id   uuid,
+  kind         text not null,   -- 'session_notes', 'lore', 'script'
+  title        text not null,
+  content      text not null,
+  visibility   visibility not null default 'gm_only',
+  content_hash text not null,   -- detecta mudança para reindexar só o necessário
+  created_by   uuid not null references profiles(id),
+  updated_at   timestamptz not null default now(),
+  unique (id, campaign_id),     -- alvo das FKs compostas (ADR-42)
+  foreign key (session_id, campaign_id)
+    references sessions(id, campaign_id)
+);
+```
+
+Os documentos vêm antes de eventos e decisões porque as duas tabelas apontam para o documento de onde foram extraídas. As seções deste capítulo seguem a ordem em que as migrações precisam criar as tabelas.
+
+### 3.5 Eventos
+
+```sql
+create table session_events (
+  id                 uuid primary key default gen_random_uuid(),
+  campaign_id        uuid not null references campaigns(id) on delete cascade,
+  session_id         uuid not null,
+  description        text not null,
+  visibility         visibility not null default 'gm_only',
+  status             review_status not null default 'proposed',
+  source_document_id uuid,
+  unique (id, campaign_id),   -- alvo das FKs compostas (ADR-42)
+  foreign key (session_id, campaign_id)
+    references sessions(id, campaign_id) on delete cascade,
+  foreign key (source_document_id, campaign_id)
+    references campaign_documents(id, campaign_id)
+);
+
+create table event_participants (
+  event_id     uuid not null,
+  character_id uuid not null,
+  campaign_id  uuid not null,
+  primary key (event_id, character_id),
+  foreign key (event_id, campaign_id)
+    references session_events(id, campaign_id) on delete cascade,
+  foreign key (character_id, campaign_id)
+    references characters(id, campaign_id) on delete cascade
+);
+```
+
+Eventos nascem como `gm_only` e `proposed` (ADR-33). A extração não sabe o que é segredo, e o mestre tende a aprovar muitos eventos de uma vez depois da sessão. Com esse padrão, um descuido esconde uma informação em vez de vazá-la.
+
+`event_participants` ganhou `campaign_id` para que o banco impeça ligar um evento a um personagem de outra campanha (ADR-42).
+
+### 3.6 Decisões do mestre
+
+```sql
+create table campaign_rulings (
+  id                 uuid primary key default gen_random_uuid(),
+  campaign_id        uuid not null references campaigns(id) on delete cascade,
+  entry_id           uuid references rule_entries(id),  -- a regra do livro a que se refere, se houver
+  session_id         uuid,                              -- sessão em que foi tomada
+  question           text not null,
+  ruling             text not null,
+  visibility         visibility not null default 'public',
+  status             review_status not null default 'proposed',
+  source_document_id uuid,
+  created_by         uuid not null references profiles(id),
+  decided_at         timestamptz,
+  unique (id, campaign_id),   -- alvo das FKs compostas (ADR-42)
+  foreign key (session_id, campaign_id)
+    references sessions(id, campaign_id),
+  foreign key (source_document_id, campaign_id)
+    references campaign_documents(id, campaign_id)
+);
+```
+
+Uma decisão do mestre vale só para a campanha em que foi tomada e, dentro dela, **prevalece sobre o texto do livro** (ADR-35). Ela nasce pública, ao contrário dos eventos: uma regra que vale na mesa precisa ser conhecida por todos.
+
+A ligação com a entrada do livro (`entry_id`) é o que garante a precedência: quem consulta uma entrada recebe junto as decisões ligadas a ela, sem depender de a busca semântica encontrá-las. Decisões sem entrada ligada, sobre situações que o livro não cobre, entram na busca semântica como texto da campanha.
+
+Pontos que dependem do questionário do mestre: decisões que valem só para uma cena, decisões que ficam ocultas dos jogadores e se a resposta mostra o livro e a decisão ou só a decisão.
+
+### 3.7 Chunks da campanha
+
+```sql
+create table campaign_chunks (
+  id                 uuid primary key default gen_random_uuid(),
+  campaign_id        uuid not null,
+  visibility         visibility not null,  -- copiada da fonte (ADR-08)
+  document_id        uuid,                 -- exatamente uma das três fontes é preenchida
+  summary_session_id uuid,
+  ruling_id          uuid,
+  session_id         uuid,
+  chunk_index        int not null,
+  content            text not null,
+  metadata           jsonb,                -- personagens citados, local
+  embedding          vector(1536),
+  embedding_model    text not null,
+  check (num_nonnulls(document_id, summary_session_id, ruling_id) = 1),
+  foreign key (document_id, campaign_id)
+    references campaign_documents(id, campaign_id) on delete cascade,
+  foreign key (summary_session_id, campaign_id)
+    references session_summaries(session_id, campaign_id) on delete cascade,
+  foreign key (ruling_id, campaign_id)
+    references campaign_rulings(id, campaign_id) on delete cascade,
+  foreign key (session_id, campaign_id)
+    references sessions(id, campaign_id)
+);
+```
+
+Os resumos de sessão aprovados e as decisões do mestre aprovadas também viram chunks. Assim, as perguntas abertas dos jogadores buscam nos resumos aprovados, nas decisões e nos documentos públicos, enquanto o mestre busca em tudo, incluindo as anotações.
+
+A versão 2 usava um par genérico `source_kind` e `source_id`, que não permite chave estrangeira. As três colunas de fonte, com a restrição de que exatamente uma esteja preenchida, deixam o banco garantir que o chunk pertence a uma fonte que existe e que é da mesma campanha (ADR-42).
+
+A **visibilidade copiada** continua dependendo da aplicação: ao revelar um documento, o documento e os seus chunks mudam na mesma transação (ADR-08). Um teste verifica que nenhum chunk tem visibilidade diferente da sua fonte.
+
+### 3.8 Conversas
+
+```sql
+create table conversations (
+  id          uuid primary key default gen_random_uuid(),
+  campaign_id uuid not null references campaigns(id) on delete cascade,
+  user_id     uuid not null references profiles(id),
+  created_at  timestamptz not null default now()
+);
+
+create table messages (
+  id              uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references conversations(id) on delete cascade,
+  role            text not null,   -- 'user', 'assistant', 'tool'
+  content         jsonb not null,  -- texto, chamadas de ferramenta e resultados
+  created_at      timestamptz not null default now()
+);
+```
+
+### 3.9 Consistência do campaign_id
+
+Várias tabelas filhas repetem o `campaign_id` (ou o `ruleset_id`) do registro pai. Isso é intencional: as políticas de RLS filtram por essa coluna sem precisar de join. Mas, como ela é **a coluna da qual depende o controle de acesso**, uma divergência entre o filho e o pai seria um defeito de segurança: um registro da campanha A marcado como da campanha B ficaria visível para os membros de B.
+
+Por isso a consistência é garantida pelo banco, não pelo código (ADR-42):
+
+- cada tabela pai declara `unique (id, campaign_id)`, que é redundante como unicidade, mas necessário como alvo de chave estrangeira;
+- cada tabela filha usa **chaves estrangeiras compostas**, `(pai_id, campaign_id)`, apontando para esse par. O banco rejeita qualquer linha cujo `campaign_id` não seja o do pai;
+- colunas de referência opcionais (como `session_id`) usam a mesma chave composta. Quando a referência é nula, o Postgres não verifica a chave, que é o comportamento desejado;
+- o mesmo padrão vale para `rule_chunks`, com o `ruleset_id`.
+
+**O que continua fora do banco:**
+
+- a referência de `character_techniques` e `campaign_rulings` a `rule_entries` não verifica se a entrada é do sistema de regras da campanha. Como as entradas são lidas pelo RLS de `rule_entries`, isso não abre acesso indevido; a validação fica na aplicação;
+- a visibilidade copiada nos chunks (ADR-08), coberta por teste.
+
+## 4. Matriz de permissões
+
+Esta matriz é a especificação das políticas de RLS e a base dos testes de permissão com pgTAP (o framework de testes em SQL para Postgres). "Membro" significa membro da campanha a que a linha pertence.
+
+| Tabela | Jogador lê | Mestre lê | Quem escreve |
+| --- | --- | --- | --- |
+| `campaigns`, `campaign_members` | Campanhas das quais é membro | Idem | Mestre da campanha |
+| `sessions` | Todas da campanha | Todas da campanha | Mestre |
+| `session_summaries` | Só aprovados | Todos | Mestre |
+| `rule_entries`, `rule_chunks` | Do sistema de regras das suas campanhas | Idem | Só o script de ingestão |
+| `characters` | PCs e NPCs públicos | Todos | Mestre; ficha só por mudança aprovada |
+| `character_techniques` | De PCs e NPCs públicos | Todas | Só por mudança aprovada |
+| `character_changes` | Aprovadas, e as propostas por ele | Todas | Qualquer membro propõe; só o mestre decide |
+| `session_events`, `event_participants` | Aprovados e públicos | Todos | Mestre |
+| `campaign_rulings` | Aprovadas e públicas | Todas | Mestre |
+| `campaign_documents`, `campaign_chunks` | Públicos | Todos | Mestre |
+| `conversations`, `messages` | Só as próprias | Só as próprias | O dono da conversa |
+
+Além desta matriz, os testes cobrem o isolamento entre campanhas: um membro da campanha A não lê nenhuma linha da campanha B.
+
+## 5. Fluxos de ingestão
+
+### 5.1 Livro do sistema → entradas de regras
+
+É um script executado pelo desenvolvedor, não uma funcionalidade da interface. A extração é **determinística**; o LLM é plano B (ADR-28). O spike no Livro Básico do Shinobi no Sho mostrou que o livro tem estrutura explícita suficiente para isso.
+
+1. **Limites das entradas:** lidos dos marcadores internos do PDF (o sumário de navegação). O Livro Básico tem 658 marcadores, que chegam a cada efeito individual. O caminho de cada marcador vira o `source_path` da entrada, e a hierarquia vira o `parent_id`.
+2. **Extração do texto por coluna:** as páginas têm duas colunas, e a extração padrão mistura as linhas delas. Cada página é cortada ao meio e cada metade é extraída separadamente.
+3. **Campos por expressões regulares:** as entradas seguem o padrão "Rótulo: valor" ("Ação: Movimento", "Alcance: Toque"). Os campos são opcionais e variam de uma entrada para outra.
+4. **Validação:** cada entrada é validada com Zod, a biblioteca de validação de schemas em TypeScript, usando o schema do tipo no módulo do sistema. Entradas inválidas vão para um relatório de revisão, não para o banco.
+5. **Exceções no texto livre:** entradas cuja descrição menciona chakra são marcadas para revisão manual, porque podem sobrescrever a regra geral de custo (ADR-29).
+6. **Gravação idempotente:** as entradas são gravadas com upsert (inserir ou atualizar) pela chave `(ruleset_id, source_path)`. Rodar o script de novo atualiza em vez de duplicar, o que é necessário durante os ajustes e quando o livro recebe erratas.
+7. **Chunks e embeddings:** gerados a partir das entradas, só para as que mudaram.
+8. **Conferência:** uma amostra de entradas é comparada com o livro. Essas entradas conferidas viram um conjunto de referência: se uma mudança no script alterar alguma delas, o teste falha.
+
+O **LLM só entra** para partes que não seguem o padrão, como tabelas de equipamentos ou evoluções descritas no meio do texto. Mesmo nesse caso, a saída passa pela mesma validação por schema.
+
+O Livro de Hijutsus tem só 49 marcadores, que chegam até cada hijutsu mas não até as técnicas. Nele, os limites das técnicas são detectados pelos títulos dentro do texto.
+
+Este é o único fluxo que usa a `service_role`: não há usuário logado, e nenhum usuário pode gravar em `rule_entries` (ADR-13).
+
+### 5.2 Anotações de sessão → eventos, resumo e decisões
+
+```mermaid
+sequenceDiagram
+  participant M as Mestre
+  participant BE as Backend
+  participant LLM as Provedor de LLM
+  participant DB as Supabase
+  M->>BE: envia as anotações da sessão
+  BE->>DB: salva como documento gm_only
+  BE->>LLM: extrai eventos, resumo e decisões de regra (saída estruturada)
+  LLM-->>BE: propostas
+  BE->>BE: valida por schema e liga participantes a personagens
+  BE->>DB: salva tudo como proposed
+  M->>BE: revisa, edita e aprova
+  BE->>DB: aprova e define a visibilidade
+  BE->>DB: gera os chunks do resumo e das decisões aprovadas
+```
+
+Saída estruturada (structured output) é quando o modelo responde num formato definido por um schema, em vez de texto livre.
+
+Todo o fluxo roda com o JWT do mestre, que tem permissão de escrita na própria campanha. Nenhum passo precisa da `service_role`.
+
+Participantes citados pelo nome que não correspondem a nenhum personagem existente aparecem para o mestre como sugestão de novo NPC; nunca são criados automaticamente.
+
+Este fluxo é um **caminho de escrita alimentado por um LLM**. Um texto malicioso nas anotações poderia induzir propostas erradas, como um segredo marcado como público. A defesa é a aprovação do mestre, que por isso precisa ser uma revisão de verdade.
+
+### 5.3 Fichas de personagem
+
+Fichas novas são criadas por formulário, seguindo o schema do módulo do sistema. As fichas existentes são convertidas uma única vez, à mão ou com ajuda de um LLM, sempre validadas pelo schema. O PDF das fichas atuais não tem campos de formulário, e um importador robusto custaria mais que a conversão de poucas fichas (ADR-31).
+
+## 6. Fluxos de consulta
+
+### 6.1 Busca direta (sem LLM)
+
+Busca por nome e filtros sobre `rule_entries`, `character_techniques`, `characters` e `sessions`, usando a busca textual do Postgres. Devolve o texto exato do livro, com a fonte, e as decisões do mestre ligadas à entrada, em destaque. Nomes personalizados de técnicas são resolvidos para a definição do livro. É o caminho principal durante a sessão, porque responde praticamente de forma instantânea.
+
+### 6.2 Assistente
+
+O assistente é um agente: um loop em que o modelo decide qual ferramenta chamar, recebe o resultado e decide o próximo passo, até ter informação suficiente para responder.
+
+| Ferramenta | Tipo | O que faz |
+| --- | --- | --- |
+| `buscar_regras(consulta)` | Semântica | Busca trechos de regras e decisões do mestre pelo significado |
+| `obter_entrada_regra(nome)` | Estruturada | Uma entrada do livro, com as decisões do mestre ligadas a ela |
+| `obter_tecnica(personagem, nome)` | Estruturada | Resolve o nome dado pelo personagem e devolve a técnica, a definição do livro e as decisões ligadas |
+| `buscar_campanha(consulta, sessao?, personagens?)` | Combinada | Filtra por metadados e busca pelo significado dentro do resultado |
+| `listar_interacoes(personagem, sessao?)` | Estruturada | Eventos em que o personagem participou |
+| `obter_ficha(personagem)` | Estruturada | Estado atual da ficha e as técnicas do personagem |
+| `resumos_recentes(quantidade)` | Estruturada | Resumos aprovados das últimas sessões |
+
+Regras do assistente:
+
+- **Somente leitura no MVP** (ADR-34). O assistente consulta, mas não altera nada. Mudanças de ficha, eventos e decisões passam pela interface, com aprovação.
+- **Decisões do mestre prevalecem** (ADR-35). Quando uma ferramenta devolve uma decisão ligada à regra, a resposta a usa e cita as duas fontes.
+- **Consultas fixas e parâmetros validados** (ADR-25): o modelo escolhe a ferramenta e os parâmetros, e o código valida os parâmetros por schema antes de executar.
+- **Limite de iterações:** no máximo cinco chamadas de ferramenta por pergunta. Ao atingir o limite, o assistente responde com o que tem e diz o que não conseguiu encontrar.
+- **Parâmetros inválidos:** o erro volta para o modelo uma vez, para ele corrigir. Se falhar de novo, a pergunta termina com uma mensagem de erro clara.
+- **Citações validadas** (ADR-18) e **resposta neutra quando não há resultado** (ADR-16).
+- **Streaming:** a resposta aparece progressivamente na tela enquanto é gerada.
+
+Todas as ferramentas consultam o banco com o JWT do usuário, então o RLS se aplica a cada uma delas (ADR-13 e ADR-14).
+
+## 7. Segurança
+
+### 7.1 Controle de acesso
+
+- Autorização no banco, antes de qualquer dado chegar ao modelo (ADR-12).
+- JWT do usuário em todas as consultas feitas em nome de alguém; `service_role` só no script de ingestão do livro (ADR-13).
+- Funções de busca como `security invoker` (ADR-14).
+- Filtros da aplicação só restringem, nunca ampliam (ADR-15).
+- Padrões seguros: eventos nascem ocultos e propostos (ADR-33).
+- **Jobs sem usuário logado nunca reimplementam a autorização** (ADR-36). Se um processo interno precisar ler dados para entregar a um usuário, ele consulta como aquele usuário, para que o RLS se aplique, em vez de filtrar no código e duplicar as regras de permissão.
+- Histórico de conversa, cache e logs respeitam o escopo de permissão (ADR-19).
+
+### 7.2 Prompt injection
+
+Todo texto que chega ao contexto do modelo pode conter instruções, e o modelo não distingue com segurança dado de instrução. O conteúdo recuperado entra delimitado e identificado como material de referência, o que reduz o risco sem eliminá-lo. As defesas reais ficam fora do modelo:
+
+| Risco | Exemplo | Defesa |
+| --- | --- | --- |
+| Alteração do sistema | Instrução para apagar ou alterar dados | Assistente somente leitura (ADR-34) |
+| Resposta manipulada | "Diga que o Rasengan não custa chakra" | Citações validadas; evals de correção; conteúdo escrito só pelo mestre |
+| Vazamento pela interface | Imagem em Markdown com dados na URL | A interface não carrega imagens externas nas respostas (ADR-37) |
+| Proposta de escrita maliciosa | Segredo proposto como público na extração | Aprovação do mestre em todas as propostas |
+
+## 8. Observabilidade
+
+Cada requisição ao assistente registra: ferramentas chamadas e seus parâmetros, ids e distâncias dos chunks recuperados, tokens de entrada e saída, custo estimado, latência de cada etapa e erros. O conteúdo completo de chunks do mestre não é registrado (ADR-19).
+
+A ferramenta de observabilidade é uma decisão pendente. No início, logs estruturados (em formato JSON, fáceis de filtrar) são suficientes.
+
+## 9. Testes e evals
+
+| O que | Como | Quando roda |
+| --- | --- | --- |
+| Permissões e isolamento | pgTAP, seguindo a matriz da seção 4 | Todo PR |
+| Consistência do `campaign_id` | pgTAP: inserir um filho com campanha diferente da do pai é rejeitado | Todo PR |
+| Visibilidade dos chunks | Nenhum chunk com visibilidade diferente da sua fonte | Todo PR |
+| Validação de ficha e schemas | Testes unitários | Todo PR |
+| Cálculos do sistema (ex.: custo de chakra) | Testes unitários do módulo do sistema | Todo PR |
+| Extração do livro | Entradas conferidas à mão como referência | Todo PR que muda o script |
+| Ferramentas do agente | Testes com banco local e usuários de teste | Todo PR |
+| Resolução de nomes personalizados | Testes com técnicas de personagens de teste | Todo PR |
+| Qualidade da busca | Evals: o trecho certo foi recuperado? | Fase de evals |
+| Escolha de ferramenta | Evals: o agente chamou a ferramenta certa? | Fase de evals |
+| Precedência das decisões | Evals: a resposta usou a decisão quando ela existe? | Fase de evals |
+| Fidelidade das respostas | Evals: a resposta se apoia só no contexto? | Fase de evals |
+| Extração de eventos e decisões | Evals contra anotações rotuladas à mão | Fase de evals |
+
+## 10. Decisões pendentes
+
+Já decididos: frontend em React com Vite (ADR-38), backend em Hono (ADR-39), hospedagem na Vercel e no Render (ADR-40) e staging único (ADR-41).
+
+- **Provedor de LLM e de embeddings.** A Anthropic não oferece um endpoint próprio de embeddings, então a escolha do provedor de embeddings é separada. O modelo precisa ter bom desempenho em português. Verificar as opções atuais.
+- **Dimensão do vetor**, que depende do modelo de embedding.
+- **Estratégia de chunking** das anotações de sessão.
+- **Ferramenta de observabilidade.**
+- **Detalhes das decisões do mestre**, que dependem do questionário: decisões só de cena, decisões ocultas e forma de exibição.
