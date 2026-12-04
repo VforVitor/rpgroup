@@ -20,3 +20,6 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   }
   return result.data;
 }
+
+// Erro de tipo de propósito (treino do CI).
+export const quebrado: number = 'texto';

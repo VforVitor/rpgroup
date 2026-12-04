@@ -6,3 +6,4 @@ revoke all on schema private from public;
 
 -- As políticas de RLS rodam como o usuário autenticado e precisam chamar as funções daqui.
 grant usage on schema private to authenticated;
+-- editada de propósito (treino do CI)

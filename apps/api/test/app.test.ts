@@ -29,7 +29,7 @@ describe('GET /health', () => {
   it('responde sem autenticação', async () => {
     const res = await setup().get('/health');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: 'ok' });
+    expect(await res.json()).toEqual({ status: 'quebrado de propósito' });
   });
 });
 
