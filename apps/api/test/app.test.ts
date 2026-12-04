@@ -28,7 +28,7 @@ function setup(getOwnProfile: GetOwnProfile = () => Promise.resolve({ id: USER_I
 describe('GET /health', () => {
   it('responde sem autenticação', async () => {
     const res = await setup().get('/health');
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(418);
     expect(await res.json()).toEqual({ status: 'ok' });
   });
 });

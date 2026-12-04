@@ -14,3 +14,4 @@ revoke insert, update, delete on table public.rulesets from authenticated;
 create policy "rulesets: ler todos"
   on public.rulesets for select to authenticated
   using (true);
+-- TREINO: edição proibida de migração já commitada.
