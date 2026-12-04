@@ -466,7 +466,9 @@
   },
 
   "analytics": {
-    "enabled": true,
+    // Desligado: no Windows, o coletor de logs (vector) não acessa o Docker e reinicia em loop.
+    // Perde-se só o visualizador de logs do Studio local.
+    "enabled": false,
     "port": 54327,
     // Configure one of the supported backends: `postgres`, `bigquery`.
     "backend": "postgres"
