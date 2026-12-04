@@ -1,6 +1,8 @@
 -- Dados de teste para o ambiente local. Nunca roda em staging nem em produção.
 --
--- Usuários de teste (login por e-mail no Supabase local; senha de todos: senha-de-teste):
+-- Usuários de teste. Na tela, entre com o código de 6 dígitos (ADR-44): o e-mail chega no
+-- Mailpit local, em http://127.0.0.1:54324. A senha existe só aqui, para os testes
+-- automatizados entrarem sem e-mail (senha de todos: senha-de-teste):
 --   ana@rpgroup.test    mestre da Campanha A, jogadora da Campanha B
 --   bruno@rpgroup.test  jogador da Campanha A, mestre da Campanha B
 --   carla@rpgroup.test  jogadora da Campanha A

@@ -13,8 +13,13 @@ function fakeSession(token = 'token-da-ana'): Session {
   return { access_token: token } as Session;
 }
 
+type AuthFailure = { message: string; status?: number } | null;
+
 /** Cliente do Supabase falso: só o que a tela usa. */
-function fakeSupabase(initial: Session | null, signInError: { message: string } | null = null) {
+function fakeSupabase(
+  initial: Session | null,
+  { sendError = null, verifyError = null }: { sendError?: AuthFailure; verifyError?: AuthFailure } = {},
+) {
   let listener: Listener = () => undefined;
   const auth = {
     getSession: vi.fn(() => Promise.resolve({ data: { session: initial } })),
@@ -22,7 +27,8 @@ function fakeSupabase(initial: Session | null, signInError: { message: string } 
       listener = cb;
       return { data: { subscription: { unsubscribe: vi.fn() } } };
     }),
-    signInWithPassword: vi.fn(() => Promise.resolve({ error: signInError })),
+    signInWithOtp: vi.fn(() => Promise.resolve({ error: sendError })),
+    verifyOtp: vi.fn(() => Promise.resolve({ error: verifyError })),
     signOut: vi.fn(() => Promise.resolve({ error: null })),
   };
   const emit = (session: Session | null) => {
@@ -39,9 +45,13 @@ function stubFetch(status: number, body: unknown) {
   return fetchFn;
 }
 
-function fillLogin(email: string, password: string) {
-  fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: email } });
-  fireEvent.change(screen.getByLabelText('Senha'), { target: { value: password } });
+async function requestCode(email: string) {
+  fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: email } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar código' }));
+}
+
+async function enterCode(code: string) {
+  fireEvent.change(await screen.findByLabelText('Código'), { target: { value: code } });
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 }
 
@@ -51,42 +61,113 @@ afterEach(() => {
 });
 
 describe('sem sessão', () => {
-  it('mostra o formulário de login, com a senha mascarada', async () => {
+  it('pede só o e-mail; não existe campo de senha', async () => {
     render(<App supabase={fakeSupabase(null).client} apiUrl={API_URL} />);
 
-    const password = await screen.findByLabelText('Senha');
-    expect(password.getAttribute('type')).toBe('password');
-    expect(password.getAttribute('autocomplete')).toBe('current-password');
+    await screen.findByLabelText('E-mail');
+    expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
   it('não chama a API antes do login', async () => {
     const fetchFn = stubFetch(200, ME);
     render(<App supabase={fakeSupabase(null).client} apiUrl={API_URL} />);
-    await screen.findByLabelText('Senha');
+    await screen.findByLabelText('E-mail');
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('entra com o e-mail e a senha digitados', async () => {
+  it('envia o código para o e-mail normalizado, criando a conta se preciso', async () => {
     const { client, auth } = fakeSupabase(null);
     render(<App supabase={client} apiUrl={API_URL} />);
-    await screen.findByLabelText('Senha');
 
-    fillLogin('ana@rpgroup.test', 'qualquer-coisa');
+    await requestCode('  Ana@RPGroup.test ');
 
-    await waitFor(() => {
-      expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'ana@rpgroup.test', password: 'qualquer-coisa' });
+    expect((await screen.findByRole('status')).textContent).toBe('Enviamos um código para ana@rpgroup.test.');
+    expect(auth.signInWithOtp).toHaveBeenCalledWith({
+      email: 'ana@rpgroup.test',
+      options: { shouldCreateUser: true },
     });
   });
 
-  it('mostra um erro genérico, sem repetir a mensagem do Supabase', async () => {
-    const { client } = fakeSupabase(null, { message: 'User not found' });
+  it('pede o código com foco, teclado numérico, preenchimento automático e sem cortar o que foi digitado', async () => {
+    render(<App supabase={fakeSupabase(null).client} apiUrl={API_URL} />);
+    await requestCode('ana@rpgroup.test');
+
+    const input = await screen.findByLabelText('Código');
+    expect(input.getAttribute('inputmode')).toBe('numeric');
+    expect(input.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(document.activeElement).toBe(input);
+    // Um limite de 6 caracteres cortaria um código digitado com espaço, como "123 456".
+    expect(input.getAttribute('maxlength')).toBeNull();
+  });
+
+  it('confere o código digitado, ignorando espaços e hífen', async () => {
+    const { client, auth } = fakeSupabase(null);
     render(<App supabase={client} apiUrl={API_URL} />);
-    await screen.findByLabelText('Senha');
+    await requestCode('ana@rpgroup.test');
 
-    fillLogin('ninguem@rpgroup.test', 'errada');
+    await enterCode('123-456');
 
-    expect((await screen.findByRole('alert')).textContent).toBe('E-mail ou senha incorretos.');
-    expect(document.body.textContent).not.toContain('User not found');
+    await waitFor(() => {
+      expect(auth.verifyOtp).toHaveBeenCalledWith({ email: 'ana@rpgroup.test', token: '123456', type: 'email' });
+    });
+  });
+
+  it('não envia um código incompleto', async () => {
+    const { client, auth } = fakeSupabase(null);
+    render(<App supabase={client} apiUrl={API_URL} />);
+    await requestCode('ana@rpgroup.test');
+
+    await enterCode('123');
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Digite os 6 dígitos do código.');
+    expect(auth.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it('mostra um erro genérico para código errado, sem repetir a mensagem do Supabase', async () => {
+    const { client } = fakeSupabase(null, { verifyError: { message: 'Token has expired or is invalid', status: 403 } });
+    render(<App supabase={client} apiUrl={API_URL} />);
+    await requestCode('ana@rpgroup.test');
+
+    await enterCode('000000');
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Código inválido ou expirado.');
+    expect(document.body.textContent).not.toContain('Token has expired');
+  });
+
+  it('não revela o erro do Supabase ao falhar o envio', async () => {
+    const { client } = fakeSupabase(null, { sendError: { message: 'Signups not allowed for otp', status: 422 } });
+    render(<App supabase={client} apiUrl={API_URL} />);
+
+    await requestCode('ninguem@rpgroup.test');
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível enviar o código. Tente de novo.');
+    expect(document.body.textContent).not.toContain('Signups not allowed');
+    expect(screen.queryByLabelText('Código')).toBeNull();
+  });
+
+  it('avisa quando o limite de tentativas é atingido', async () => {
+    const { client } = fakeSupabase(null, { sendError: { message: 'email rate limit exceeded', status: 429 } });
+    render(<App supabase={client} apiUrl={API_URL} />);
+
+    await requestCode('ana@rpgroup.test');
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Muitas tentativas. Aguarde um pouco e tente de novo.');
+  });
+
+  it('reenvia o código e permite trocar o e-mail', async () => {
+    const { client, auth } = fakeSupabase(null);
+    render(<App supabase={client} apiUrl={API_URL} />);
+    await requestCode('ana@rpgroup.test');
+    await screen.findByLabelText('Código');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reenviar código' }));
+    await waitFor(() => {
+      expect(auth.signInWithOtp).toHaveBeenCalledTimes(2);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Usar outro e-mail' }));
+    expect(await screen.findByLabelText('E-mail')).toBeTruthy();
+    expect(screen.queryByLabelText('Código')).toBeNull();
   });
 });
 
@@ -125,14 +206,14 @@ describe('com sessão', () => {
     expect(auth.signOut).toHaveBeenCalled();
     emit(null);
 
-    expect(await screen.findByLabelText('Senha')).toBeTruthy();
+    expect(await screen.findByLabelText('E-mail')).toBeTruthy();
     expect(screen.queryByText('Olá, Ana')).toBeNull();
   });
 
   it('cancela a inscrição no Supabase ao desmontar', async () => {
     const { client, auth } = fakeSupabase(null);
     const { unmount } = render(<App supabase={client} apiUrl={API_URL} />);
-    await screen.findByLabelText('Senha');
+    await screen.findByLabelText('E-mail');
 
     unmount();
 

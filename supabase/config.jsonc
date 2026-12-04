@@ -269,7 +269,8 @@
       // Number of characters used in the email OTP.
       "otp_length": 6,
       // Number of seconds before the email OTP expires (defaults to 1 hour).
-      "otp_expiry": 3600,
+      // 10 minutos: o código só precisa durar o tempo de abrir o e-mail (ADR-44).
+      "otp_expiry": 600,
 
       // Use a production-ready SMTP server
       // "smtp": {
@@ -281,6 +282,19 @@
       //   "admin_email": "admin@email.com",
       //   "sender_name": "Admin"
       // },
+
+      // Login por código (ADR-44): os e-mails mostram só o código, sem link.
+      // "magic_link" vai para quem já tem conta; "confirmation", para quem entra pela primeira vez.
+      "template": {
+        "magic_link": {
+          "subject": "Seu código de acesso",
+          "content_path": "./supabase/templates/codigo-de-acesso.html"
+        },
+        "confirmation": {
+          "subject": "Seu código de acesso",
+          "content_path": "./supabase/templates/codigo-de-acesso.html"
+        }
+      },
 
       // Uncomment to customize email template
       // "template": {

@@ -502,6 +502,29 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 
 **Custo aceito:** funções que ignoram o RLS precisam de cuidado: um erro nelas vale para todas as políticas. Mitigação: funções pequenas, testadas com pgTAP, inacessíveis ao papel `anon` e fora do schema exposto pela API.
 
+## Autenticação
+
+### ADR-44 — Login por código de 6 dígitos enviado por e-mail, sem senha
+
+**Status:** Aceita.
+
+**Decisão:** o usuário entra digitando o e-mail e, em seguida, o código de 6 dígitos que o Supabase Auth envia para ele (`signInWithOtp` e `verifyOtp` com `type: 'email'`). O mesmo fluxo cria a conta de quem ainda não tem uma. A interface não oferece senha. O código vale por 10 minutos, os limites de envio e de verificação do Supabase continuam ativos, e a tela mostra a mesma mensagem genérica para código errado, expirado ou e-mail desconhecido. Os e-mails usam modelos próprios que mostram só o código, sem link. Em staging e produção, o envio usa um provedor de SMTP próprio; o serviço embutido do Supabase é só para testes. Os usuários do seed têm senha apenas no ambiente local, para os testes automatizados.
+
+**Motivo:**
+
+- Sem senha, não há senha para vazar, reutilizar ou redefinir. Um fluxo de redefinição de senha exigiria e-mail de qualquer forma.
+- O mesmo fluxo serve para entrar e para criar a conta, então o mestre traz os jogadores sem um cadastro separado.
+- Um código funciona quando o e-mail é aberto em outro aparelho, como o celular na mesa, e não é consumido por scanners de segurança de e-mail, como um link seria.
+
+**Alternativas descartadas:**
+
+- **E-mail e senha:** exige redefinição por e-mail, regras de senha e proteção contra senhas vazadas, para um ganho pequeno.
+- **Link mágico:** o link entra no aparelho em que o e-mail foi aberto, e scanners de e-mail podem abri-lo antes do usuário e invalidá-lo.
+- **Passkeys:** a melhor opção no longo prazo, mas o suporte do Supabase está em beta desde maio de 2026, com API que ainda pode mudar. Reavaliar quando ficar estável.
+- **Login com Discord:** conveniente para grupos de RPG, mas prende a identidade a um provedor externo. Pode entrar depois como opção adicional.
+
+**Custo aceito:** staging e produção dependem de um provedor de SMTP (uma conta a mais, com MFA, configurada na Fase 1 junto com a hospedagem), e o login depende da entrega do e-mail. Mitigação: o código vale por 10 minutos e pode ser reenviado; quando o cadastro for aberto ao público, entra um CAPTCHA.
+
 ## Adiado e em aberto
 
 O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`. O resto fica para depois, quando os evals mostrarem necessidade.
