@@ -1,0 +1,15 @@
+# Dependências
+node_modules/
+
+# Variáveis de ambiente (segredos)
+.env
+.env.*
+!.env.example
+
+# Arquivos locais do Supabase CLI
+supabase/.branches/
+supabase/.temp/
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
