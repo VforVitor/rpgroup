@@ -79,7 +79,7 @@ Em *Settings → Environments*, crie `staging` e `production`. Em `production`, 
 
 ## Deploy
 
-Todo merge na `main` passa pelo CI e, depois, pelo workflow `.github/workflows/deploy.yml`, sempre com o commit que o CI testou. Detalhes no ADR-45.
+Todo merge na `main` passa pelo CI e, depois, pelo workflow `.github/workflows/deploy.yml`, sempre com o commit que o CI testou. Se a `main` andou enquanto o CI rodava, aquele deploy é pulado e o do commit mais novo segue. Detalhes no ADR-45.
 
 | Job | Passos |
 | --- | --- |

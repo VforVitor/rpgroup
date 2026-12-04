@@ -17,24 +17,26 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # O commit que o CI testou. Nada é publicado a partir de "o que está na main agora".
-  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+  # No workflow_run, github.sha é a ponta da main. Só publica se for o commit que o CI testou
+  # (condição do job staging); o checkout nunca usa um ref vindo do evento.
+  DEPLOY_SHA: ${{ github.sha }}
 
 jobs:
   staging:
     name: Staging
     # O filtro `branches` sozinho também aceitaria um PR de fork cujo branch se chame main.
+    # Se a main andou depois deste CI, não publica: o CI do commit novo dispara o próprio deploy.
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: staging
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.DEPLOY_SHA }}
           persist-credentials: false
       - uses: ./.github/actions/setup
 
@@ -70,7 +72,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.DEPLOY_SHA }}
           persist-credentials: false
       - uses: ./.github/actions/setup
 
