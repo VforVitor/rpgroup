@@ -1,6 +1,7 @@
 {
   "name": "rpgroup",
   "private": true,
+  "type": "module",
   "workspaces": [
     "apps/*"
   ],
@@ -14,9 +15,10 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "typecheck": "tsc -p scripts && npm run typecheck --workspaces --if-present",
+    "test": "vitest run scripts && npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "check:migrations": "node scripts/check-migrations.ts"
   },
   "engines": {
     "node": ">=26"
