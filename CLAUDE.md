@@ -35,7 +35,7 @@ Assistente para mesas de RPG: consulta de regras, histórico das sessões e fich
 - Migrações ficam em `supabase/migrations/`, uma mudança por arquivo.
 - Uma migração já commitada **nunca** é editada. Correções são feitas com uma nova migração.
 - Nunca altere o banco fora de uma migração.
-- Dados de teste ficam no seed, nunca em migrações.
+- Dados de teste ficam no seed, nunca em migrações. Dados de referência necessários em produção (como o registro do sistema de regras) entram por migração.
 - Toda tabela com dados de usuário tem RLS habilitado e testes pgTAP para as suas políticas.
 - Tabelas filhas que repetem o `campaign_id` do pai usam chave estrangeira composta `(pai_id, campaign_id)` (ADR-42). Nunca confie no código para manter essa coluna consistente.
 
@@ -43,7 +43,7 @@ Assistente para mesas de RPG: consulta de regras, histórico das sessões e fich
 
 - Consultas feitas em nome de um usuário usam o JWT dele. Nunca a `service_role`.
 - A `service_role` só é usada no script de ingestão do livro.
-- Funções SQL de busca são `security invoker`.
+- Funções SQL de busca são `security invoker`. Funções auxiliares de RLS e triggers que precisam ignorar o RLS ficam no schema `private`, são `security definer` com `search_path` vazio e devolvem só verdadeiro ou falso sobre quem chama (ADR-43).
 - Filtros da aplicação só restringem o que o RLS permite; nunca ampliam.
 - Processos sem usuário logado que entregam dados a usuários consultam como cada usuário. Nunca reimplemente a autorização no código.
 - Testes de permissão usam usuários de teste com JWT, nunca a `service_role`.
@@ -74,4 +74,13 @@ Assistente para mesas de RPG: consulta de regras, histórico das sessões e fich
 
 ## Comandos
 
-A preencher conforme o projeto for criado (instalar, rodar local, testar, resetar o banco).
+Rode tudo a partir da raiz do repositório. O Supabase local precisa do Docker rodando.
+
+- Instalar: `npm install`
+- Subir o Supabase local: `npx supabase start` (parar: `npx supabase stop`)
+- Ver URLs e chaves locais: `npx supabase status`
+- Resetar o banco (aplica todas as migrações e o seed do zero): `npx supabase db reset`
+- Testes do banco (pgTAP): `npx supabase test db`
+- Nova migração: `npx supabase migration new <nome>`
+
+Usuários de teste do seed: veja o cabeçalho de `supabase/seed.sql`.
