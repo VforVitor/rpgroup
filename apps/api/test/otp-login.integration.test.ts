@@ -24,7 +24,7 @@ function newClient() {
 }
 
 type MailpitSearch = { messages: { ID: string }[] };
-type MailpitMessage = { Text: string; HTML: string };
+type MailpitMessage = { Subject: string; Text: string; HTML: string };
 
 /** Espera o e-mail chegar no Mailpit e devolve o corpo dele. */
 async function readMail(email: string): Promise<MailpitMessage> {
@@ -38,9 +38,12 @@ async function readMail(email: string): Promise<MailpitMessage> {
   throw new Error(`Nenhum e-mail chegou para ${email}`);
 }
 
-function extractCode(text: string): string {
-  const match = /\b(\d{6})\b/.exec(text);
-  if (!match?.[1]) throw new Error('Código de 6 dígitos não encontrado no e-mail');
+function extractCode(mail: MailpitMessage): string {
+  const match = /\b(\d{6})\b/.exec(mail.Text);
+  if (!match?.[1]) {
+    // Só e-mails do Supabase local, com dados de teste: seguro mostrar o começo para diagnóstico.
+    throw new Error(`Código de 6 dígitos não encontrado no e-mail "${mail.Subject}": ${mail.Text.slice(0, 300)}`);
+  }
   return match[1];
 }
 
@@ -55,7 +58,7 @@ describe('login por código com o Supabase local', () => {
     expect(sent.error).toBeNull();
 
     const mail = await readMail(email);
-    const code = extractCode(mail.Text);
+    const code = extractCode(mail);
     // O e-mail traz só o código: nenhum link que um scanner possa consumir.
     expect(mail.HTML).not.toMatch(/<a\s/i);
     expect(mail.Text).not.toMatch(/https?:\/\//);
@@ -88,7 +91,7 @@ describe('login por código com o Supabase local', () => {
 
     expect((await supabase.auth.signInWithOtp({ email: victim })).error).toBeNull();
     expect((await supabase.auth.signInWithOtp({ email: attacker })).error).toBeNull();
-    const victimCode = extractCode((await readMail(victim)).Text);
+    const victimCode = extractCode(await readMail(victim));
 
     const crossed = await supabase.auth.verifyOtp({ email: attacker, token: victimCode, type: 'email' });
     expect(crossed.error).not.toBeNull();
