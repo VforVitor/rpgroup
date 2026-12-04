@@ -1,11 +1,14 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HonoJsonWebKey } from 'hono/utils/jwt/jws';
 import { createApp } from '../src/app.ts';
+import { createOriginMatcher } from '../src/origins.ts';
 import type { GetOwnProfile } from '../src/profiles.ts';
 import { ISSUER, makeSigningKey, makeToken } from './helpers.ts';
 
 const USER_ID = 'a0000000-0000-4000-8000-000000000001';
 const WEB_ORIGIN = 'http://web.test';
+const PREVIEW_ORIGIN = 'https://rpgroup-web-a1b2c3d4e-meu-time.vercel.app';
+const COMMIT = '0123456789abcdef0123456789abcdef01234567';
 
 let publicJwk: HonoJsonWebKey;
 let privateJwk: HonoJsonWebKey;
@@ -17,19 +20,28 @@ beforeAll(async () => {
   ({ privateJwk: otherPrivateJwk } = await makeSigningKey('key-1'));
 });
 
-function setup(getOwnProfile: GetOwnProfile = () => Promise.resolve({ id: USER_ID, display_name: 'Ana' })) {
+function setup(
+  getOwnProfile: GetOwnProfile = () => Promise.resolve({ id: USER_ID, display_name: 'Ana' }),
+  isAllowedOrigin = createOriginMatcher(WEB_ORIGIN),
+) {
   const spy = vi.fn(getOwnProfile);
-  const app = createApp({ keys: () => Promise.resolve([publicJwk]), issuer: ISSUER, getOwnProfile: spy, webOrigin: WEB_ORIGIN });
+  const app = createApp({
+    keys: () => Promise.resolve([publicJwk]),
+    issuer: ISSUER,
+    getOwnProfile: spy,
+    isAllowedOrigin,
+    commit: COMMIT,
+  });
   const get = (path: string, token?: string) =>
     app.request(path, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
   return { app, get, getOwnProfile: spy };
 }
 
 describe('GET /health', () => {
-  it('responde sem autenticação', async () => {
+  it('responde sem autenticação, com o commit publicado', async () => {
     const res = await setup().get('/health');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: 'ok' });
+    expect(await res.json()).toEqual({ status: 'ok', commit: COMMIT });
   });
 });
 
@@ -91,8 +103,8 @@ describe('rotas desconhecidas', () => {
 });
 
 describe('CORS', () => {
-  const preflight = (origin: string) =>
-    setup().app.request('/me', {
+  const preflight = (origin: string, isAllowedOrigin = createOriginMatcher(WEB_ORIGIN)) =>
+    setup(undefined, isAllowedOrigin).app.request('/me', {
       method: 'OPTIONS',
       headers: { Origin: origin, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' },
     });
@@ -114,5 +126,21 @@ describe('CORS', () => {
   it('marca a origem do frontend também nas respostas normais', async () => {
     const res = await setup().app.request('/health', { headers: { Origin: WEB_ORIGIN } });
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe(WEB_ORIGIN);
+  });
+
+  it('libera um preview da Vercel só quando o staging configura os previews', async () => {
+    const staging = createOriginMatcher(WEB_ORIGIN, { project: 'rpgroup-web', scope: 'meu-time' });
+
+    const allowed = await preflight(PREVIEW_ORIGIN, staging);
+    expect(allowed.headers.get('Access-Control-Allow-Origin')).toBe(PREVIEW_ORIGIN);
+
+    const withoutPreviews = await preflight(PREVIEW_ORIGIN);
+    expect(withoutPreviews.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+
+  it('não libera um endereço parecido com o de preview', async () => {
+    const staging = createOriginMatcher(WEB_ORIGIN, { project: 'rpgroup-web', scope: 'meu-time' });
+    const res = await preflight('https://rpgroup-web-a1b2c3d4e-meu-time.vercel.app.evil.test', staging);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull();
   });
 });

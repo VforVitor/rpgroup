@@ -11,17 +11,20 @@ export type AppDeps = {
   /** Emissor esperado nos tokens: `${SUPABASE_URL}/auth/v1`. */
   issuer: string;
   getOwnProfile: GetOwnProfile;
-  /** Única origem do navegador que pode chamar a API (o frontend). */
-  webOrigin: string;
+  /** Diz se uma origem de navegador pode chamar a API (CORS). Ver `origins.ts`. */
+  isAllowedOrigin: (origin: string) => boolean;
+  /** Commit publicado, ou null fora do Render. */
+  commit: string | null;
 };
 
 export function createApp(deps: AppDeps) {
   const app = new Hono<{ Variables: AuthVariables }>();
 
   // O token vai no cabeçalho Authorization, não em cookie: sem credenciais no CORS.
-  app.use('*', cors({ origin: deps.webOrigin, allowMethods: ['GET'], allowHeaders: ['Authorization'], maxAge: 600 }));
+  app.use('*', cors({ origin: (origin) => (deps.isAllowedOrigin(origin) ? origin : null), allowMethods: ['GET'], allowHeaders: ['Authorization'], maxAge: 600 }));
 
-  app.get('/health', (c) => c.json({ status: 'ok' }));
+  // O commit já é público (repositório aberto); o smoke test usa para saber se a versão nova entrou.
+  app.get('/health', (c) => c.json({ status: 'ok', commit: deps.commit }));
 
   app.get('/me', requireUser({ keys: deps.keys, issuer: deps.issuer }), async (c) => {
     const user = c.get('user');

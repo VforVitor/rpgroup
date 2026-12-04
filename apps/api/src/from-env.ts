@@ -1,0 +1,21 @@
+import { createApp } from './app.ts';
+import { cachedJwks } from './auth.ts';
+import type { Env } from './env.ts';
+import { createOriginMatcher } from './origins.ts';
+import { supabaseGetOwnProfile } from './profiles.ts';
+
+/** Monta a API com as dependências reais, a partir do ambiente já validado. */
+export function createAppFromEnv(env: Env) {
+  const authUrl = `${env.SUPABASE_URL}/auth/v1`;
+  const preview =
+    env.VERCEL_PREVIEW_PROJECT && env.VERCEL_PREVIEW_SCOPE
+      ? { project: env.VERCEL_PREVIEW_PROJECT, scope: env.VERCEL_PREVIEW_SCOPE }
+      : undefined;
+  return createApp({
+    keys: cachedJwks(`${authUrl}/.well-known/jwks.json`),
+    issuer: authUrl,
+    getOwnProfile: supabaseGetOwnProfile(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    isAllowedOrigin: createOriginMatcher(env.WEB_ORIGIN, preview),
+    commit: env.RENDER_GIT_COMMIT ?? null,
+  });
+}
