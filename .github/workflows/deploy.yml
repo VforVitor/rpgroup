@@ -1,0 +1,139 @@
+name: Deploy
+
+# Roda depois que o CI passa na main (ADR-45): staging primeiro, depois produção.
+# O workflow_run usa sempre esta definição da main, nunca a de um PR.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Um deploy por vez e nenhum é cancelado no meio: migração pela metade é pior que esperar.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  # O commit que o CI testou. Nada é publicado a partir de "o que está na main agora".
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  staging:
+    name: Staging
+    # O filtro `branches` sozinho também aceitaria um PR de fork cujo branch se chame main.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - name: Conferir o banco do ambiente
+        run: node scripts/check-db-url.ts
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          EXPECTED_PROJECT_REF: dtttvyvcefqtrbyedtre
+
+      - name: Migrações
+        run: npx supabase db push --remote="$SUPABASE_DB_URL" --skip-vault --yes
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+
+      - name: Publicar a API
+        run: curl -fsS -o /dev/null -X POST "${RENDER_DEPLOY_HOOK_URL}&ref=${DEPLOY_SHA}"
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+
+      - name: Smoke test da API
+        run: npm run smoke
+        env:
+          SMOKE_API_URL: ${{ vars.API_URL }}
+          SMOKE_ALLOWED_ORIGIN: ${{ vars.WEB_ORIGIN }}
+          SMOKE_EXPECTED_COMMIT: ${{ env.DEPLOY_SHA }}
+
+  production:
+    name: Produção
+    needs: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - name: Conferir o banco do ambiente
+        run: node scripts/check-db-url.ts
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          EXPECTED_PROJECT_REF: vdidvxoqtmkfhvteowhd
+
+      - name: Migrações
+        run: npx supabase db push --remote="$SUPABASE_DB_URL" --skip-vault --yes
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+
+      # Anotado antes de publicar: é para cá que o rollback volta.
+      - name: Anotar o deploy atual da API
+        id: previous
+        run: node scripts/render-rollback.ts live >> "$GITHUB_OUTPUT"
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+
+      - name: Publicar a API
+        run: curl -fsS -o /dev/null -X POST "${RENDER_DEPLOY_HOOK_URL}&ref=${DEPLOY_SHA}"
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+
+      - name: Smoke test da API
+        id: api_smoke
+        run: npm run smoke
+        env:
+          SMOKE_API_URL: ${{ vars.API_URL }}
+          SMOKE_ALLOWED_ORIGIN: ${{ vars.WEB_ORIGIN }}
+          SMOKE_EXPECTED_COMMIT: ${{ env.DEPLOY_SHA }}
+
+      # Só a API volta. O banco não: as migrações são compatíveis com o código anterior (expand/contract).
+      - name: Rollback da API
+        if: failure() && steps.api_smoke.outcome == 'failure' && steps.previous.outputs.deploy_id != ''
+        run: node scripts/render-rollback.ts rollback "$PREVIOUS_DEPLOY_ID"
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          PREVIOUS_DEPLOY_ID: ${{ steps.previous.outputs.deploy_id }}
+
+      - name: Conferir o rollback
+        if: failure() && steps.api_smoke.outcome == 'failure' && steps.previous.outputs.deploy_id != ''
+        run: npm run smoke
+        env:
+          SMOKE_API_URL: ${{ vars.API_URL }}
+          SMOKE_ALLOWED_ORIGIN: ${{ vars.WEB_ORIGIN }}
+          SMOKE_EXPECTED_COMMIT: ${{ steps.previous.outputs.commit }}
+
+      # A Vercel publica o commit mais novo da main. Se a main andou, o smoke test
+      # abaixo falha por commit diferente, em vez de aprovar a versão errada.
+      - name: Publicar o frontend
+        run: curl -fsS -o /dev/null -X POST "$VERCEL_DEPLOY_HOOK_URL"
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+
+      - name: Smoke test completo
+        run: npm run smoke
+        env:
+          SMOKE_API_URL: ${{ vars.API_URL }}
+          SMOKE_ALLOWED_ORIGIN: ${{ vars.WEB_ORIGIN }}
+          SMOKE_EXPECTED_COMMIT: ${{ env.DEPLOY_SHA }}
+          SMOKE_WEB_URL: ${{ vars.WEB_ORIGIN }}

@@ -78,7 +78,20 @@ Em *Settings → Environments*, crie `staging` e `production`. Em `production`, 
 
 ## Deploy
 
-Todo merge na `main` passa pelo CI e, depois, pelo workflow de deploy: staging (migrações, API, smoke test) e produção (migrações, API, smoke test, frontend, smoke test). Detalhes no ADR-45.
+Todo merge na `main` passa pelo CI e, depois, pelo workflow `.github/workflows/deploy.yml`, sempre com o commit que o CI testou. Detalhes no ADR-45.
+
+| Job | Passos |
+| --- | --- |
+| Staging | confere o banco → migrações → API (hook do Render com `ref=<sha>`) → smoke test da API |
+| Produção | confere o banco → migrações → anota o deploy atual da API → API → smoke test da API → frontend (hook da Vercel) → smoke test completo |
+
+- **Conferir o banco** (`scripts/check-db-url.ts`): falha se o `SUPABASE_DB_URL` não for o session pooler do projeto daquele ambiente. O ref esperado está escrito no workflow, não em variável do GitHub, para pegar segredos trocados entre ambientes.
+- **Smoke test da API falhou em produção:** o workflow volta a API para o deploy anotado (`scripts/render-rollback.ts`), roda o smoke test esperando o commit anterior e para. O frontend não é publicado. O job fica vermelho mesmo com o rollback certo, para chamar atenção.
+- **Falhou no staging:** produção não roda. O staging fica na versão nova ou no meio do caminho; corrija com um novo merge.
+- **Smoke test completo falhou por commit diferente:** a `main` andou durante o deploy e a Vercel publicou o commit mais novo. O próximo deploy acerta.
+- Só roda para pushes na `main` deste repositório; um PR, mesmo de fork com branch chamado `main`, não publica nada.
+
+**Custo zero.** Tudo roda nos planos gratuitos: o GitHub Actions é gratuito em repositório público; cada deploy usa alguns minutos de build do Render (o plano gratuito dá 500 por mês) e acorda os serviços, que dormem de novo depois de 15 minutos sem uso (750 horas de instância por mês, somando os dois).
 
 Para rodar o smoke test à mão contra um ambiente:
 
@@ -92,5 +105,7 @@ SMOKE_WEB_URL=https://... npm run smoke
 - **API:** no painel do Render, *Events* do serviço → deploy anterior → *Rollback*. O rollback pelo painel desliga o Auto-Deploy, que já está desligado.
 - **Frontend:** no painel da Vercel, *Deployments* → deploy anterior de produção → *Instant Rollback*.
 - **Banco:** migrações não são desfeitas. Corrija com uma migração nova (CLAUDE.md). Por isso toda migração precisa funcionar com o código anterior (expand/contract), e o rollback do código continua seguro.
+
+Em produção, o workflow de deploy já faz o rollback da API sozinho quando o smoke test falha (veja Deploy).
 
 O passo 6 da Fase 1 faz um rollback de propósito e completa esta seção com o que for observado.
