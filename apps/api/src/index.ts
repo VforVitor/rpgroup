@@ -6,5 +6,5 @@ const env = parseEnv(process.env);
 const app = createAppFromEnv(env);
 
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {
-  console.log(JSON.stringify({ level: 'info', message: 'api listening', port: info.port, env: env.DEPLOY_ENV }));
+  console.log(JSON.stringify({ level: 'info', message: 'api listening', port: info.port }));
 });
