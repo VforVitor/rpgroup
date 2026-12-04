@@ -1,0 +1,52 @@
+-- Dados de teste para o ambiente local. Nunca roda em staging nem em produção.
+--
+-- Usuários de teste (login por e-mail no Supabase local; senha de todos: senha-de-teste):
+--   ana@rpgroup.test    mestre da Campanha A, jogadora da Campanha B
+--   bruno@rpgroup.test  jogador da Campanha A, mestre da Campanha B
+--   carla@rpgroup.test  jogadora da Campanha A
+--
+-- Ana e Bruno mostram o papel por campanha (ADR-06): a mesma pessoa é mestre numa e jogadora noutra.
+
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change_token_new, email_change
+)
+select
+  '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
+  extensions.crypt('senha-de-teste', extensions.gen_salt('bf')), now(),
+  '{"provider": "email", "providers": ["email"]}', jsonb_build_object('display_name', u.display_name),
+  now(), now(), '', '', '', ''
+from (values
+  ('a0000000-0000-4000-8000-000000000001'::uuid, 'ana@rpgroup.test',   'Ana'),
+  ('a0000000-0000-4000-8000-000000000002'::uuid, 'bruno@rpgroup.test', 'Bruno'),
+  ('a0000000-0000-4000-8000-000000000003'::uuid, 'carla@rpgroup.test', 'Carla')
+) as u (id, email, display_name);
+
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+select gen_random_uuid(), u.id, u.id::text, 'email',
+       jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
+       now(), now(), now()
+from auth.users u
+where u.email like '%@rpgroup.test';
+
+insert into public.campaigns (id, ruleset_id, name)
+select c.id, r.id, c.name
+from public.rulesets r
+cross join (values
+  ('c0000000-0000-4000-8000-00000000000a'::uuid, 'Campanha A'),
+  ('c0000000-0000-4000-8000-00000000000b'::uuid, 'Campanha B')
+) as c (id, name)
+where r.name = 'Naruto Shinobi no Sho';
+
+insert into public.campaign_members (campaign_id, user_id, role) values
+  ('c0000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000001', 'gm'),
+  ('c0000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000002', 'player'),
+  ('c0000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000003', 'player'),
+  ('c0000000-0000-4000-8000-00000000000b', 'a0000000-0000-4000-8000-000000000002', 'gm'),
+  ('c0000000-0000-4000-8000-00000000000b', 'a0000000-0000-4000-8000-000000000001', 'player');
+
+insert into public.sessions (campaign_id, number, played_on) values
+  ('c0000000-0000-4000-8000-00000000000a', 1, '2026-10-17'),
+  ('c0000000-0000-4000-8000-00000000000a', 2, '2026-11-21'),
+  ('c0000000-0000-4000-8000-00000000000b', 1, '2026-11-07');

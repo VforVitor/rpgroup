@@ -478,6 +478,30 @@ Siglas e termos técnicos estão em `docs/glossario.md`.
 
 **Verificação:** o schema da arquitetura 2.1 foi executado num Postgres 16 descartável, na ordem do documento, e as restrições rejeitaram uma mudança de ficha com campanha divergente e um chunk com duas fontes.
 
+## Permissões no banco
+
+### ADR-43 — Funções auxiliares security definer para as políticas de RLS e para criar campanhas
+
+**Status:** Aceita. Complementa o ADR-14.
+
+**Decisão:** as políticas de RLS verificam o acesso por funções auxiliares `security definer` no schema `private`, que não é exposto pela API: `is_campaign_member(campaign_id)`, `is_campaign_gm(campaign_id)` e `shares_campaign_with(user_id)`. Elas devolvem só verdadeiro ou falso sobre o próprio usuário que chama, nunca dados das campanhas. A criação de uma campanha é feita pela função `public.create_campaign(nome, sistema)`, também `security definer`, que cria a campanha e registra quem chamou como mestre na mesma transação. Não existe política de inserção direta em `campaigns`. O trigger `private.ensure_campaign_keeps_gm`, que impede uma campanha de ficar sem mestre, também é `security definer`: quem acabou de sair da campanha já não enxerga as linhas dela pelo RLS, e a contagem de mestres ficaria errada.
+
+Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados e `auth.uid()` como única identidade, e só podem ser executadas pelo papel `authenticated`.
+
+**Motivo:**
+
+- Uma política de `campaign_members` que consulta `campaign_members` entra em recursão infinita. A função `security definer` faz a checagem de pertencimento sem passar pelo RLS da própria tabela.
+- A matriz de permissões diz que só o mestre escreve em `campaigns`, mas uma campanha nova ainda não tem mestre. Criar a campanha e o primeiro mestre na mesma função evita uma janela em que a campanha existe sem nenhum membro.
+- O ADR-14 continua valendo para as funções de **busca**, que devolvem conteúdo e por isso precisam respeitar o RLS de quem chama. As funções deste ADR não devolvem conteúdo.
+
+**Alternativas descartadas:**
+
+- **Consultar `campaign_members` direto na política:** recursão infinita.
+- **Inserção direta em `campaigns` com um trigger que cria o mestre:** o `insert ... returning` confere a política de leitura antes de o trigger registrar o mestre, e a criação falharia.
+- **Coluna `created_by` com leitura liberada ao criador:** daria acesso permanente a quem criou, mesmo depois de sair da campanha.
+
+**Custo aceito:** funções que ignoram o RLS precisam de cuidado: um erro nelas vale para todas as políticas. Mitigação: funções pequenas, testadas com pgTAP, inacessíveis ao papel `anon` e fora do schema exposto pela API.
+
 ## Adiado e em aberto
 
 O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`. O resto fica para depois, quando os evals mostrarem necessidade.

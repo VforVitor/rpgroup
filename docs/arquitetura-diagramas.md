@@ -155,7 +155,9 @@ As tabelas filhas repetem o `campaign_id` do pai para o RLS filtrar sem join, e 
 
 | Tabela | Jogador lê | Mestre lê | Quem escreve |
 | --- | --- | --- | --- |
-| `campaigns`, `campaign_members` | Campanhas das quais é membro | Idem | Mestre |
+| `profiles` | O próprio e os de quem divide uma campanha | Idem | O próprio usuário |
+| `rulesets` | Todos | Todos | Só migrações e ingestão |
+| `campaigns`, `campaign_members` | Campanhas das quais é membro | Idem | Qualquer usuário cria e vira mestre; depois, o mestre |
 | `sessions` | Todas da campanha | Todas | Mestre |
 | `session_summaries` | Só aprovados | Todos | Mestre |
 | `rule_entries`, `rule_chunks` | Do sistema das suas campanhas | Idem | Só o script de ingestão |
