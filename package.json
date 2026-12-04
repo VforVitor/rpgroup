@@ -18,7 +18,8 @@
     "typecheck": "tsc -p scripts && npm run typecheck --workspaces --if-present",
     "test": "vitest run scripts && npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "check:migrations": "node scripts/check-migrations.ts"
+    "check:migrations": "node scripts/check-migrations.ts",
+    "smoke": "node scripts/smoke.ts"
   },
   "engines": {
     "node": ">=26"
