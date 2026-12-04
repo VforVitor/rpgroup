@@ -10,6 +10,7 @@ describe('parseEnv', () => {
       SUPABASE_PUBLISHABLE_KEY: 'pk',
       WEB_ORIGIN: 'http://localhost:5173',
       PORT: 3000,
+      DEPLOY_ENV: 'local',
     });
   });
 
@@ -24,5 +25,39 @@ describe('parseEnv', () => {
       expect((e as Error).message).toMatch(/PORT/);
       expect((e as Error).message).toMatch(/WEB_ORIGIN/);
     }
+  });
+
+  const base = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'pk', WEB_ORIGIN: 'https://web.test' };
+
+  it('aceita os previews da Vercel no staging e o commit do Render', () => {
+    expect(
+      parseEnv({
+        ...base,
+        DEPLOY_ENV: 'staging',
+        VERCEL_PREVIEW_PROJECT: 'rpgroup-web',
+        VERCEL_PREVIEW_SCOPE: 'meu-time',
+        RENDER_GIT_COMMIT: 'abc1234',
+      }),
+    ).toMatchObject({ DEPLOY_ENV: 'staging', VERCEL_PREVIEW_PROJECT: 'rpgroup-web', VERCEL_PREVIEW_SCOPE: 'meu-time', RENDER_GIT_COMMIT: 'abc1234' });
+  });
+
+  it('recusa previews da Vercel em produção', () => {
+    expect(() =>
+      parseEnv({ ...base, DEPLOY_ENV: 'production', VERCEL_PREVIEW_PROJECT: 'rpgroup-web', VERCEL_PREVIEW_SCOPE: 'meu-time' }),
+    ).toThrow(/VERCEL_PREVIEW_PROJECT/);
+    expect(() => parseEnv({ ...base, DEPLOY_ENV: 'production', VERCEL_PREVIEW_SCOPE: 'meu-time' })).toThrow();
+  });
+
+  it('exige projeto e escopo juntos', () => {
+    expect(() => parseEnv({ ...base, DEPLOY_ENV: 'staging', VERCEL_PREVIEW_PROJECT: 'rpgroup-web' })).toThrow(/VERCEL_PREVIEW_SCOPE/);
+    expect(() => parseEnv({ ...base, DEPLOY_ENV: 'staging', VERCEL_PREVIEW_SCOPE: 'meu-time' })).toThrow(/VERCEL_PREVIEW_PROJECT/);
+  });
+
+  it.each([
+    ['ambiente desconhecido', { DEPLOY_ENV: 'prod' }, /DEPLOY_ENV/],
+    ['projeto com caracteres de regex', { DEPLOY_ENV: 'staging', VERCEL_PREVIEW_PROJECT: 'a.*', VERCEL_PREVIEW_SCOPE: 'meu-time' }, /VERCEL_PREVIEW_PROJECT/],
+    ['commit que não é hexadecimal', { RENDER_GIT_COMMIT: '<script>' }, /RENDER_GIT_COMMIT/],
+  ])('recusa %s', (_case, extra, name) => {
+    expect(() => parseEnv({ ...base, ...extra })).toThrow(name);
   });
 });

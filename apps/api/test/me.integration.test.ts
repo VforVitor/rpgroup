@@ -4,20 +4,12 @@
  */
 import { createClient } from '@supabase/supabase-js';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.ts';
-import { cachedJwks } from '../src/auth.ts';
 import { parseEnv } from '../src/env.ts';
-import { supabaseGetOwnProfile } from '../src/profiles.ts';
+import { createAppFromEnv } from '../src/from-env.ts';
 
 // O CORS não importa aqui; a origem só completa a configuração.
 const env = parseEnv({ WEB_ORIGIN: 'http://localhost:5173', ...process.env });
-const authUrl = `${env.SUPABASE_URL}/auth/v1`;
-const app = createApp({
-  keys: cachedJwks(`${authUrl}/.well-known/jwks.json`),
-  issuer: authUrl,
-  getOwnProfile: supabaseGetOwnProfile(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
-  webOrigin: env.WEB_ORIGIN,
-});
+const app = createAppFromEnv(env);
 
 let token: string;
 

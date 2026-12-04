@@ -10,5 +10,5 @@
     "rewriteRelativeImportExtensions": false,
     "types": ["vite/client"]
   },
-  "include": ["src", "test", "vite.config.ts"]
+  "include": ["src", "test", "vite.config.ts", "csp.ts"]
 }

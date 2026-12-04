@@ -1,0 +1,96 @@
+# Operação — ambientes, deploy e rollback
+
+Como os ambientes hospedados são montados e operados. As decisões e os motivos estão nos ADRs 40, 41, 44 e 45.
+
+Nenhum valor secreto entra neste documento nem no repositório. Os segredos ficam nos painéis dos provedores e nos GitHub Environments.
+
+## Ambientes
+
+| | Local | Staging | Produção |
+| --- | --- | --- | --- |
+| Frontend (Vercel, um projeto) | `npm run dev -w @rpgroup/web` | preview de cada PR | deploy da `main` |
+| API (Render, plano gratuito) | `npm run dev -w @rpgroup/api` | `rpgroup-api-staging` | `rpgroup-api` |
+| Banco e Auth (Supabase) | Docker (`npx supabase start`) | projeto `rpgroup-staging` | projeto `rpgroup-prod` |
+| E-mail dos códigos | Mailpit | Brevo | Brevo |
+
+O plano gratuito do Supabase permite dois projetos ativos e pausa um projeto depois de uma semana sem uso. Se o staging pausar, reative pelo painel.
+
+## Montagem (uma vez)
+
+Faça na ordem. Ative MFA com app autenticador ou passkey em cada conta **antes** de configurar qualquer coisa nela, e revise as integrações OAuth de terceiros que já existirem (ADR-40).
+
+### 1. Contas
+
+- [ ] GitHub: MFA ativo.
+- [ ] Supabase: conta e organização, MFA ativo.
+- [ ] Render: conta, MFA ativo.
+- [ ] Vercel: conta (plano Hobby), MFA ativo.
+- [ ] Brevo: conta (plano gratuito), MFA ativo.
+
+### 2. Brevo (SMTP)
+
+- [ ] Verifique o endereço remetente em *Senders & IP → Senders*. Sem domínio próprio, os e-mails podem cair no spam (ADR-45).
+- [ ] Gere uma chave em *SMTP & API → SMTP*. Anote o login SMTP mostrado na mesma página; a chave vai só para o Supabase.
+
+### 3. Supabase (repita para `rpgroup-staging` e `rpgroup-prod`)
+
+- [ ] Crie o projeto na região `us-east-1`, com uma senha forte para o banco guardada no gerenciador de senhas.
+- [ ] *Authentication → Sign In / Providers → Email*: login por e-mail ligado, "Confirm email" ligado, tamanho do código 6, validade 600 segundos.
+- [ ] *Authentication → Emails → Templates*: em **Magic link** e em **Confirm signup**, assunto `Seu código de acesso` e o conteúdo de `supabase/templates/codigo-de-acesso.html`.
+- [ ] *Authentication → Emails → SMTP Settings*: SMTP próprio ligado, host `smtp-relay.brevo.com`, porta `587`, usuário = login SMTP da Brevo, senha = chave SMTP, remetente = o endereço verificado, nome `Assistente de RPG`.
+- [ ] *Authentication → Rate Limits*: e-mails por hora em 30 (o plano gratuito da Brevo envia 300 por dia).
+- [ ] *Authentication → URL Configuration*: Site URL = URL do frontend daquele ambiente (o login por código não usa link, mas o Supabase exige o campo).
+- [ ] Anote a URL do projeto e a chave publishable (*Project Settings → API Keys*). São públicas.
+- [ ] Copie a string de conexão do **Session pooler** (*Connect*), com a senha do banco. Os runners do GitHub não têm IPv6, e a conexão direta do Supabase é só IPv6. Ela é segredo.
+
+### 4. Render
+
+- [ ] *New → Blueprint*, escolha o repositório: o `render.yaml` cria `rpgroup-api-staging` e `rpgroup-api`.
+- [ ] Preencha as variáveis pedidas:
+  - staging: `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` do `rpgroup-staging`; `WEB_ORIGIN=http://localhost:5173`; `VERCEL_PREVIEW_PROJECT` e `VERCEL_PREVIEW_SCOPE` (passo 5);
+  - produção: `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` do `rpgroup-prod`; `WEB_ORIGIN` = URL de produção da Vercel, sem barra no fim.
+- [ ] Confira em *Settings* de cada serviço que o Auto-Deploy está desligado.
+- [ ] Em *Settings → Deploy Hook* de cada serviço, copie a URL do hook. Ela é segredo: quem a tem publica o serviço.
+- [ ] *Account Settings → API Keys*: crie a chave usada no rollback automático (ADR-45). Anote também o id do serviço de produção (`srv-...`, na URL do painel).
+
+### 5. Vercel
+
+- [ ] *Add New → Project*, importe o repositório com **Root Directory** `apps/web`. O nome do projeto e o slug do escopo (conta ou time) formam as URLs de preview; passe os dois para as variáveis `VERCEL_PREVIEW_*` do staging no Render.
+- [ ] *Settings → Environment Variables*:
+  - **Production:** `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` do `rpgroup-prod`; `VITE_API_URL` = URL do `rpgroup-api`;
+  - **Preview:** os mesmos nomes, com os valores do staging.
+- [ ] *Settings → Deployment Protection*: Vercel Authentication ligada nos previews.
+- [ ] *Settings → Git → Deploy Hooks*: crie um hook para o branch `main`. A URL é segredo.
+
+### 6. GitHub Environments
+
+Em *Settings → Environments*, crie `staging` e `production`. Em `production`, restrinja *Deployment branches* à `main`. Os nomes abaixo são os que o workflow de deploy vai usar.
+
+| Nome | Tipo | staging | production |
+| --- | --- | --- | --- |
+| `SUPABASE_DB_URL` | segredo | session pooler do `rpgroup-staging` | session pooler do `rpgroup-prod` |
+| `RENDER_DEPLOY_HOOK_URL` | segredo | hook do `rpgroup-api-staging` | hook do `rpgroup-api` |
+| `RENDER_API_KEY` | segredo | — | chave do Render |
+| `RENDER_SERVICE_ID` | variável | — | id do `rpgroup-api` |
+| `VERCEL_DEPLOY_HOOK_URL` | segredo | — | hook da `main` |
+| `API_URL` | variável | URL do `rpgroup-api-staging` | URL do `rpgroup-api` |
+| `WEB_ORIGIN` | variável | `http://localhost:5173` | URL de produção da Vercel |
+
+## Deploy
+
+Todo merge na `main` passa pelo CI e, depois, pelo workflow de deploy: staging (migrações, API, smoke test) e produção (migrações, API, smoke test, frontend, smoke test). Detalhes no ADR-45.
+
+Para rodar o smoke test à mão contra um ambiente:
+
+```sh
+SMOKE_API_URL=https://... SMOKE_ALLOWED_ORIGIN=https://... SMOKE_EXPECTED_COMMIT=<sha completo> \
+SMOKE_WEB_URL=https://... npm run smoke
+```
+
+## Rollback
+
+- **API:** no painel do Render, *Events* do serviço → deploy anterior → *Rollback*. O rollback pelo painel desliga o Auto-Deploy, que já está desligado.
+- **Frontend:** no painel da Vercel, *Deployments* → deploy anterior de produção → *Instant Rollback*.
+- **Banco:** migrações não são desfeitas. Corrija com uma migração nova (CLAUDE.md). Por isso toda migração precisa funcionar com o código anterior (expand/contract), e o rollback do código continua seguro.
+
+O passo 6 da Fase 1 faz um rollback de propósito e completa esta seção com o que for observado.

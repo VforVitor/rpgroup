@@ -1,0 +1,51 @@
+# Blueprint do Render: os dois serviços da API (ADR-40, ADR-41, ADR-45).
+# Os deploys partem só do workflow de deploy, depois das migrações: nada de deploy automático no push.
+# Valores com `sync: false` são pedidos pelo Render na criação e nunca ficam no repositório.
+services:
+  - type: web
+    name: rpgroup-api-staging
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: npm ci && npm run build -w @rpgroup/api
+    startCommand: node apps/api/dist/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "26"
+      - key: DEPLOY_ENV
+        value: staging
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: VERCEL_PREVIEW_PROJECT
+        sync: false
+      - key: VERCEL_PREVIEW_SCOPE
+        sync: false
+
+  - type: web
+    name: rpgroup-api
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: npm ci && npm run build -w @rpgroup/api
+    startCommand: node apps/api/dist/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "26"
+      - key: DEPLOY_ENV
+        value: production
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false

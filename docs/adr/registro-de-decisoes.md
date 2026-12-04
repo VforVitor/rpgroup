@@ -525,6 +525,45 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 
 **Custo aceito:** staging e produção dependem de um provedor de SMTP (uma conta a mais, com MFA, configurada na Fase 1 junto com a hospedagem), e o login depende da entrega do e-mail. Mitigação: o código vale por 10 minutos e pode ser reenviado; quando o cadastro for aberto ao público, entra um CAPTCHA.
 
+## Deploy
+
+### ADR-45 — Pipeline de deploy: staging e produção pelo GitHub Actions, migrações antes do código
+
+**Status:** Aceita. Detalha os ADRs 40 e 41 e o critério de deploy da Fase 1.
+
+**Decisão:**
+
+- **Ordem.** Depois que o CI passa na `main`, o workflow de deploy roda, um de cada vez: no staging, aplica as migrações, publica a API e roda o smoke test; em produção, aplica as migrações, publica a API, roda o smoke test, publica o frontend e roda o smoke test de novo. As migrações vêm antes do código e não são desfeitas automaticamente; por isso cada migração precisa ser compatível com o código anterior (expand/contract).
+- **Migrações.** Aplicadas com `supabase db push` usando a string de conexão do banco de cada ambiente, guardada como segredo do GitHub Environment correspondente (`staging`, `production`). Não se usa o access token do Supabase, que controla todos os projetos da conta.
+- **Deploy da API.** O deploy automático do Render fica desligado (`render.yaml`). O workflow chama o deploy hook do serviço com `ref=<sha>`, o que fixa o commit publicado.
+- **Deploy do frontend.** O deploy automático da `main` na Vercel fica desligado (`git.deploymentEnabled`), e o workflow chama o deploy hook de produção. Os previews dos PRs continuam automáticos e apontam para o staging. A verificar no primeiro deploy: se o hook funciona com o deploy automático desligado. Se não funcionar, o caminho oficial é o deploy pelo CLI da Vercel a partir do workflow.
+- **Smoke test.** `scripts/smoke.ts` espera o commit novo aparecer no `/health` da API e numa `<meta>` do `index.html`, e então confere: `/me` sem token devolve 401, o CORS libera só a origem do frontend, sem credenciais, e o frontend tem a CSP e os cabeçalhos de segurança.
+- **Rollback.** Se o smoke test da API falhar em produção, o frontend não é publicado e o workflow volta a API para o deploy anterior pela API do Render (`POST /v1/services/{id}/rollback`). O dono do projeto aceitou uma chave da API do Render com acesso à conta inteira, guardada só no environment `production`.
+- **CORS dos previews.** Só a API de staging libera os previews da Vercel, pelo padrão `https://<projeto>-<hash de 9 caracteres>-<escopo>.vercel.app`, montado no código a partir do nome do projeto e do escopo (`VERCEL_PREVIEW_PROJECT`, `VERCEL_PREVIEW_SCOPE`). A validação do ambiente recusa essas variáveis em produção, que libera só a origem exata do frontend. O `WEB_ORIGIN` do staging é `http://localhost:5173`, para rodar o frontend local contra o staging.
+- **CSP.** A política vai numa `<meta>` gerada no build com as origens do Supabase e da API daquele ambiente; `frame-ancestors` e os demais cabeçalhos ficam em `apps/web/vercel.json`.
+- **E-mail.** Brevo no plano gratuito, sem domínio próprio, enviando de um endereço verificado na conta.
+- **Regiões.** Render em Virginia e Supabase em `us-east-1`: a API faz várias consultas por requisição, e a latência entre ela e o banco pesa mais que a do navegador.
+
+**Motivo:**
+
+- Com o deploy automático ligado, o Render e a Vercel publicariam o código assim que a `main` mudasse, antes das migrações.
+- O staging recebe cada versão antes da produção e pega erros de migração num banco que não tem dados reais.
+- O hook com `ref` e o commit no `/health` tornam o deploy verificável: o smoke test sabe que está testando a versão nova, e não a anterior.
+- Segredos de deploy ficam nos GitHub Environments, e `production` só aceita a `main`. O repositório não guarda nenhum.
+
+**Alternativas descartadas:**
+
+- **Deploy automático de cada provedor no push:** mais simples, mas sem ordem garantida entre migrações e código.
+- **Access token do Supabase para as migrações:** dá acesso a todos os projetos da conta, quando só o banco de um ambiente é necessário.
+- **Liberar `*.vercel.app` no CORS do staging:** qualquer projeto de qualquer conta da Vercel passaria.
+- **Domínio próprio para o e-mail agora:** melhor entrega, mas é um custo e uma configuração a mais antes de existirem usuários além do grupo.
+
+**Custo aceito:**
+
+- Sem domínio, os e-mails podem cair no spam, e o remetente fica preso a um endereço pessoal. Revisitar quando o grupo começar a usar o sistema.
+- A chave do Render com acesso à conta inteira é um segredo poderoso no GitHub. Revisitar: o Render oferece chaves só de deploy para CI; trocar por uma delas se o plano permitir.
+- O plano gratuito do Render dorme sem uso, então o primeiro acesso depois de um tempo é lento, e o smoke test espera até 10 minutos.
+
 ## Adiado e em aberto
 
 O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`. O resto fica para depois, quando os evals mostrarem necessidade.
