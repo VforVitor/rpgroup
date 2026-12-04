@@ -101,6 +101,9 @@ jobs:
           echo "SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
           echo "MAILPIT_URL=$MAILPIT_URL" >> "$GITHUB_ENV"
       - run: npm run test:integration -w @rpgroup/api
+      # Diagnóstico: logs do Auth sobre os modelos de e-mail (ambiente local, sem segredos reais).
+      - if: failure()
+        run: docker logs supabase_auth_rpgroup 2>&1 | grep -iE 'template|mailer' | head -40
       - if: always()
         run: npx supabase stop --no-backup
 
