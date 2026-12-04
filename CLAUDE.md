@@ -82,5 +82,8 @@ Rode tudo a partir da raiz do repositório. O Supabase local precisa do Docker r
 - Resetar o banco (aplica todas as migrações e o seed do zero): `npx supabase db reset`
 - Testes do banco (pgTAP): `npx supabase test db`
 - Nova migração: `npx supabase migration new <nome>`
+- Lint, tipos e testes unitários: `npm run lint`, `npm run typecheck`, `npm test`
+- Testes de integração da API (Supabase local rodando, com `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` no ambiente): `npm run test:integration -w @rpgroup/api`
+- API local: copie `apps/api/.env.example` para `apps/api/.env` e rode `npm run dev -w @rpgroup/api` (precisa do Node 26, de `.nvmrc`)
 
 Usuários de teste do seed: veja o cabeçalho de `supabase/seed.sql`.
