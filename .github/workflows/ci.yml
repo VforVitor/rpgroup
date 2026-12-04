@@ -88,26 +88,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      # Sobe só o necessário: Postgres, Auth, API REST, gateway, Mailpit (códigos de login) e Storage.
-      # O Storage fica: sem ele e sem o edge-runtime, o Auth não carrega os modelos de e-mail
-      # (ele os busca no gateway) e manda o e-mail padrão, com link e sem o código.
+      # Sobe só o necessário: Postgres, Auth, API REST, gateway e Mailpit (códigos de login).
       # O start aplica todas as migrações e o seed a partir do zero.
-      - run: npx supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
-      # O Auth carrega os modelos de e-mail em segundo plano, depois de subir. Sem esperar,
-      # os primeiros e-mails podem sair com o modelo padrão (link, sem código) e o teste falha
-      # de forma intermitente.
-      - name: Aguardar os modelos de e-mail do Auth
-        run: |
-          for i in $(seq 1 60); do
-            logs="$(docker logs supabase_auth_rpgroup 2>&1)"
-            if grep -q 'reloaded template type: magic_link' <<<"$logs" && grep -q 'reloaded template type: confirmation' <<<"$logs"; then
-              echo "Modelos carregados em ${i}s."
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "::error::O Auth não carregou os modelos de e-mail em 60s."
-          exit 1
+      - run: npx supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
       - run: npx supabase test db
       - name: Variáveis do Supabase local
         run: |
@@ -115,6 +98,25 @@ jobs:
           echo "SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
           echo "SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
           echo "MAILPIT_URL=$MAILPIT_URL" >> "$GITHUB_ENV"
+      # O Auth busca os modelos de e-mail no gateway e, se o gateway ainda não responde,
+      # usa o modelo padrão (link, sem código) até a próxima tentativa, 10 s depois.
+      # Em vez de ler logs, confere de ponta a ponta: pede um código para um endereço de
+      # sonda e espera o e-mail chegar com o nosso modelo.
+      - name: Aguardar os modelos de e-mail do Auth
+        run: |
+          probe='sonda-ci@rpgroup.test'
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null -X POST "$SUPABASE_URL/auth/v1/otp" -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H 'content-type: application/json' -d "{\"email\":\"$probe\",\"create_user\":true}"
+            sleep 1
+            subject="$(curl -s "$MAILPIT_URL/api/v1/search?query=to:%22$probe%22" | jq -r '.messages[0].Subject // empty')"
+            if [ "$subject" = 'Seu código de acesso' ]; then
+              echo "Modelos de e-mail ativos depois de $i tentativa(s)."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::O Auth não passou a usar os modelos de e-mail em 90 s."
+          exit 1
       - run: npm run test:integration -w @rpgroup/api
       # Diagnóstico: logs do Auth sobre os modelos de e-mail (ambiente local, sem segredos reais).
       - if: failure()
