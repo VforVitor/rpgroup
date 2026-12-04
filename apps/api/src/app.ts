@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { requireUser, type AuthVariables } from './auth.ts';
 import type { GetOwnProfile } from './profiles.ts';
@@ -10,10 +11,15 @@ export type AppDeps = {
   /** Emissor esperado nos tokens: `${SUPABASE_URL}/auth/v1`. */
   issuer: string;
   getOwnProfile: GetOwnProfile;
+  /** Única origem do navegador que pode chamar a API (o frontend). */
+  webOrigin: string;
 };
 
 export function createApp(deps: AppDeps) {
   const app = new Hono<{ Variables: AuthVariables }>();
+
+  // O token vai no cabeçalho Authorization, não em cookie: sem credenciais no CORS.
+  app.use('*', cors({ origin: deps.webOrigin, allowMethods: ['GET'], allowHeaders: ['Authorization'], maxAge: 600 }));
 
   app.get('/health', (c) => c.json({ status: 'ok' }));
 
