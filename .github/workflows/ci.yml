@@ -88,9 +88,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      # Sobe só o necessário: Postgres, Auth, API REST, gateway e Mailpit (códigos de login).
+      # Sobe só o necessário: Postgres, Auth, API REST, gateway, Mailpit (códigos de login) e Storage.
+      # O Storage fica: sem ele e sem o edge-runtime, o Auth não carrega os modelos de e-mail
+      # (ele os busca no gateway) e manda o e-mail padrão, com link e sem o código.
       # O start aplica todas as migrações e o seed a partir do zero.
-      - run: npx supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - run: npx supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
       - run: npx supabase test db
       - name: Variáveis do Supabase local
         run: |
