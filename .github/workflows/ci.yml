@@ -135,3 +135,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: npm run build
+        env:
+          # Valores públicos de exemplo: o build do frontend precisa deles para montar a CSP.
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_API_URL: http://localhost:3000
+      - name: CSP no index.html
+        run: grep -q 'http-equiv="Content-Security-Policy"' apps/web/dist/index.html
