@@ -93,6 +93,21 @@ jobs:
       # (ele os busca no gateway) e manda o e-mail padrão, com link e sem o código.
       # O start aplica todas as migrações e o seed a partir do zero.
       - run: npx supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
+      # O Auth carrega os modelos de e-mail em segundo plano, depois de subir. Sem esperar,
+      # os primeiros e-mails podem sair com o modelo padrão (link, sem código) e o teste falha
+      # de forma intermitente.
+      - name: Aguardar os modelos de e-mail do Auth
+        run: |
+          for i in $(seq 1 60); do
+            logs="$(docker logs supabase_auth_rpgroup 2>&1)"
+            if grep -q 'reloaded template type: magic_link' <<<"$logs" && grep -q 'reloaded template type: confirmation' <<<"$logs"; then
+              echo "Modelos carregados em ${i}s."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::O Auth não carregou os modelos de e-mail em 60s."
+          exit 1
       - run: npx supabase test db
       - name: Variáveis do Supabase local
         run: |
