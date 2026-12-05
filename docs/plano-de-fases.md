@@ -55,7 +55,7 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 - [ ] Branch protection na `main` exige que todas as verificações passem.
 - [ ] Cada PR ganha um preview do frontend na Vercel, apontando para o staging (ADR-41).
 - [ ] O merge na `main` aplica as migrações no banco, publica o backend no Render e o frontend na Vercel, e roda um smoke test.
-- [ ] Um teste quebrado e um erro de tipo, introduzidos de propósito, bloqueiam o PR.
+- [x] Um teste quebrado e um erro de tipo, introduzidos de propósito, bloqueiam o PR.
 - [x] Um rollback do backend foi feito de propósito e os passos estão documentados.
 - [ ] MFA ativo no GitHub, na Vercel, no Render e no Supabase.
 
