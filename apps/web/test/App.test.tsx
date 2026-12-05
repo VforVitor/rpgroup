@@ -130,7 +130,7 @@ describe('sem sessão', () => {
 
     await enterCode('000000');
 
-    expect((await screen.findByRole('alert')).textContent).toBe('Código inválido ou expirado.');
+    expect((await screen.findByRole('alert')).textContent).toBe('Código inválido ou expirado. Use o código do e-mail mais recente ou toque em Reenviar código.');
     expect(document.body.textContent).not.toContain('Token has expired');
   });
 
