@@ -104,10 +104,38 @@ SMOKE_WEB_URL=https://... npm run smoke
 
 ## Rollback
 
-- **API:** no painel do Render, *Events* do serviço → deploy anterior → *Rollback*. O rollback pelo painel desliga o Auto-Deploy, que já está desligado.
-- **Frontend:** no painel da Vercel, *Deployments* → deploy anterior de produção → *Instant Rollback*.
-- **Banco:** migrações não são desfeitas. Corrija com uma migração nova (CLAUDE.md). Por isso toda migração precisa funcionar com o código anterior (expand/contract), e o rollback do código continua seguro.
+### API (Render)
 
-Em produção, o workflow de deploy já faz o rollback da API sozinho quando o smoke test falha (veja Deploy).
+1. Painel do serviço → *Deploys*. Cada deploy antigo tem um link **Rollback**; escolha o do commit para onde voltar.
+2. A tela *Confirm Rollback* avisa se alguma configuração (variáveis de ambiente, por exemplo) mudou desde aquele deploy, porque o rollback volta também essa configuração. Confira e clique em **Rollback to this deploy**.
+3. O Render reaproveita o build daquele deploy, sem buildar de novo. Em *Events* aparece "Rollback to dep-…" e, segundos depois, "Deploy live".
+4. Confira com o smoke test, esperando o commit antigo (sem `SMOKE_WEB_URL` se o frontend ficou na versão nova):
 
-O passo 6 da Fase 1 faz um rollback de propósito e completa esta seção com o que for observado.
+   ```sh
+   SMOKE_API_URL=https://rpgroup-api.onrender.com SMOKE_ALLOWED_ORIGIN=https://rpgroup-web.vercel.app    SMOKE_EXPECTED_COMMIT=<sha completo do commit antigo> npm run smoke
+   ```
+
+5. Para voltar à versão nova, faça o mesmo com o deploy dela (*Rollback* também serve para avançar), ou deixe o próximo merge publicar.
+
+**Observado no treino (passo 6 da Fase 1, 2026-12-05), em produção, sem mudança de código da API entre as versões:**
+
+| Ação | Do clique ao `/health` com o commit esperado | Smoke test |
+| --- | --- | --- |
+| Rollback de `67a044f` para `cb75907` | ~16 s | ok (API) |
+| Volta para `67a044f` | ~16 s | ok (API e frontend) |
+
+- O Auto-Deploy continuou desligado depois dos dois rollbacks (a documentação do Render diz que o rollback pelo painel o desliga; aqui ele já estava desligado).
+- Nenhuma configuração tinha mudado entre os deploys, e a tela de confirmação disse isso.
+- O serviço estava acordado. Dormindo (plano gratuito), o primeiro acesso depois do rollback leva até um minuto a mais.
+
+### Automático
+
+Em produção, o workflow de deploy faz o rollback da API sozinho quando o smoke test da API falha, pela API do Render (`scripts/render-rollback.ts`), e confere com o smoke test esperando o commit anterior (veja Deploy).
+
+### Frontend (Vercel)
+
+Painel da Vercel → *Deployments* → deploy anterior de produção → *Instant Rollback*. Ainda não exercitado.
+
+### Banco
+
+Migrações não são desfeitas. Corrija com uma migração nova (CLAUDE.md). Por isso toda migração precisa funcionar com o código anterior (expand/contract), e o rollback do código continua seguro.
