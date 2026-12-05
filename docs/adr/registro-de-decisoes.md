@@ -577,6 +577,7 @@ O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`.
 | Busca híbrida e reranking | Adiada | Só se os evals mostrarem que a busca vetorial não basta. |
 | Filtros por metadado (sessão, personagem) | Adiada | Primeiro passo antes de qualquer abordagem com grafos. |
 | Versão pública com corpus aberto | Adiada | Depende da ingestão desacoplada da fonte (ADR-02). |
+| Ingestão do Guia Avançado do Shinobi | Adiada | O guia (edição de 10 anos, compatível com a 4.1b) revisa aptidões, efeitos, equipamentos e manobras do Livro Básico. Antes de ingerir, é preciso um ADR sobre como uma entrada revisada substitui a original. |
 
 **Questões em aberto:**
 
