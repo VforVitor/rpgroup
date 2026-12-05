@@ -44,17 +44,17 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 
 **Critérios de aceite:**
 
-- [ ] Migrações em `supabase/migrations/`, uma mudança por arquivo.
-- [ ] O reset do banco local aplica todas as migrações e o seed a partir do zero, sem erro.
-- [ ] Todas as tabelas com dados de usuário têm RLS habilitado, verificado por teste pgTAP.
-- [ ] Testes pgTAP cobrem a matriz de permissões das tabelas desta fase e o isolamento entre campanhas.
-- [ ] Os testes de permissão usam usuários de teste com JWT, nunca a `service_role`.
-- [ ] O CI de cada PR roda, em paralelo: lint, checagem de tipos, testes unitários e auditoria de dependências (bloqueando só severidade alta ou crítica).
-- [ ] O CI sobe o Supabase local, aplica as migrações do zero e roda os testes pgTAP.
-- [ ] O CI falha se um PR alterar uma migração que já existe na `main`.
-- [ ] Branch protection na `main` exige que todas as verificações passem.
-- [ ] Cada PR ganha um preview do frontend na Vercel, apontando para o staging (ADR-41).
-- [ ] O merge na `main` aplica as migrações no banco, publica o backend no Render e o frontend na Vercel, e roda um smoke test.
+- [x] Migrações em `supabase/migrations/`, uma mudança por arquivo.
+- [x] O reset do banco local aplica todas as migrações e o seed a partir do zero, sem erro.
+- [x] Todas as tabelas com dados de usuário têm RLS habilitado, verificado por teste pgTAP.
+- [x] Testes pgTAP cobrem a matriz de permissões das tabelas desta fase e o isolamento entre campanhas.
+- [x] Os testes de permissão usam usuários de teste com JWT, nunca a `service_role`.
+- [x] O CI de cada PR roda, em paralelo: lint, checagem de tipos, testes unitários e auditoria de dependências (bloqueando só severidade alta ou crítica).
+- [x] O CI sobe o Supabase local, aplica as migrações do zero e roda os testes pgTAP.
+- [x] O CI falha se um PR alterar uma migração que já existe na `main`.
+- [x] Branch protection na `main` exige que todas as verificações passem.
+- [x] Cada PR ganha um preview do frontend na Vercel, apontando para o staging (ADR-41).
+- [x] O merge na `main` aplica as migrações no banco, publica o backend no Render e o frontend na Vercel, e roda um smoke test.
 - [x] Um teste quebrado e um erro de tipo, introduzidos de propósito, bloqueiam o PR.
 - [x] Um rollback do backend foi feito de propósito e os passos estão documentados.
 - [ ] MFA ativo no GitHub, na Vercel, no Render e no Supabase.
