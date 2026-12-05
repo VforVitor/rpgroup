@@ -31,12 +31,13 @@ Faça na ordem. Ative MFA com app autenticador ou passkey em cada conta **antes*
 
 - [ ] Verifique o endereço remetente em *Senders & IP → Senders*. Sem domínio próprio, os e-mails podem cair no spam (ADR-45).
 - [ ] Gere uma chave em *SMTP & API → SMTP*. Anote o login SMTP mostrado na mesma página; a chave vai só para o Supabase.
+- [ ] *Security → Authorised IPs*: desative o bloqueio por IP. O Supabase envia de IPs que mudam, e com o bloqueio ligado a Brevo recusa o envio (`525 5.7.1 Unauthorized IP address`; o app mostra "Error sending confirmation email"). Em troca, a chave SMTP funciona de qualquer lugar: se suspeitar de vazamento, gere outra.
 
 ### 3. Supabase (repita para `rpgroup-staging` e `rpgroup-prod`)
 
-- [ ] Crie o projeto na região `us-east-1`, com uma senha forte para o banco guardada no gerenciador de senhas.
+- [ ] Crie o projeto na região `us-east-1`, com uma senha forte para o banco guardada no gerenciador de senhas. Use só letras e números: caracteres como `@ # / ? : %` quebram a string de conexão, e a guarda do deploy a recusa como URL inválida.
 - [ ] *Authentication → Sign In / Providers → Email*: login por e-mail ligado, "Confirm email" ligado, tamanho do código 6, validade 600 segundos.
-- [ ] *Authentication → Emails → Templates*: em **Magic link** e em **Confirm signup**, assunto `Seu código de acesso` e o conteúdo de `supabase/templates/codigo-de-acesso.html`.
+- [ ] *Authentication → Emails → Templates*: em **Magic link** e em **Confirm signup**, assunto `Seu código de acesso` e o conteúdo de `supabase/templates/codigo-de-acesso.html`. No staging, o assunto é `[staging] Seu código de acesso`, para não confundir os códigos dos dois ambientes.
 - [ ] *Authentication → Emails → SMTP Settings*: SMTP próprio ligado, host `smtp-relay.brevo.com`, porta `587`, usuário = login SMTP da Brevo, senha = chave SMTP, remetente = o endereço verificado, nome `Assistente de RPG`.
 - [ ] *Authentication → Rate Limits*: e-mails por hora em 30 (o plano gratuito da Brevo envia 300 por dia).
 - [ ] *Authentication → URL Configuration*: Site URL = URL do frontend daquele ambiente (o login por código não usa link, mas o Supabase exige o campo).
@@ -61,7 +62,7 @@ Faça na ordem. Ative MFA com app autenticador ou passkey em cada conta **antes*
   - **Production:** `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` do `rpgroup-prod`; `VITE_API_URL` = URL do `rpgroup-api`;
   - **Preview:** os mesmos nomes, com os valores do staging.
 - [ ] *Settings → Deployment Protection*: Vercel Authentication ligada nos previews.
-- [ ] *Settings → Git → Deploy Hooks*: crie um hook para o branch `main`. A URL é segredo.
+- [ ] *Settings → Git → Deploy Hooks*: crie um hook para o branch `main`. A URL é segredo. Conferido no primeiro deploy: o hook publica mesmo com o deploy automático da `main` desligado em `vercel.json`.
 
 ### 6. GitHub Environments
 

@@ -30,5 +30,6 @@ export function sendCodeError(error: AuthFailure): string | null {
 export function verifyCodeError(error: AuthFailure): string | null {
   if (!error) return null;
   if (error.status === 429) return 'Muitas tentativas. Aguarde um pouco e tente de novo.';
-  return 'Código inválido ou expirado.';
+  // O Supabase devolve o mesmo erro (otp_expired) para código errado e vencido: a mensagem diz o que fazer.
+  return 'Código inválido ou expirado. Use o código do e-mail mais recente ou toque em Reenviar código.';
 }

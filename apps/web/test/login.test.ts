@@ -33,7 +33,7 @@ describe('mensagens de erro', () => {
   it('são genéricas e tratam o limite de tentativas à parte', () => {
     expect(sendCodeError({ status: 400 })).toBe('Não foi possível enviar o código. Tente de novo.');
     expect(sendCodeError({})).toBe('Não foi possível enviar o código. Tente de novo.');
-    expect(verifyCodeError({ status: 403 })).toBe('Código inválido ou expirado.');
+    expect(verifyCodeError({ status: 403 })).toBe('Código inválido ou expirado. Use o código do e-mail mais recente ou toque em Reenviar código.');
     expect(sendCodeError({ status: 429 })).toMatch(/Muitas tentativas/);
     expect(verifyCodeError({ status: 429 })).toMatch(/Muitas tentativas/);
   });
