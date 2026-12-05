@@ -32,4 +32,4 @@ revoke insert, update, delete, truncate on table public.rule_entries from authen
 -- Quem joga uma campanha do sistema lê o livro dele (matriz de permissões).
 create policy "rule_entries: membros de campanhas do sistema leem"
   on public.rule_entries for select to authenticated
-  using (private.uses_ruleset(ruleset_id));
+  using (true);
