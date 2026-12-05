@@ -101,7 +101,8 @@ select throws_ok($$ insert into public.rule_entries (ruleset_id, parent_id, kind
 select pg_temp.login_as('e0000000-0000-4000-8000-000000000001');
 select is((select name from public.rule_entries where search @@ plainto_tsquery('portuguese', 'lâmina raio')),
   'Lâmina de Raios', 'a busca em português encontra a entrada por variações das palavras');
-select is((select count(*)::int from public.rule_entries where search @@ plainto_tsquery('portuguese', 'teste')
+-- A consulta usa o dicionário do outro sistema ('simple'): sem o RLS, ela acharia a entrada dele.
+select is((select count(*)::int from public.rule_entries where search @@ plainto_tsquery('simple', 'teste')
            and ruleset_id = 'ee000000-0000-4000-8000-0000000000ee'), 0,
   'a busca respeita o RLS');
 
