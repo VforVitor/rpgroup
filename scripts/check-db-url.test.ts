@@ -44,15 +44,47 @@ describe('checkDbUrl', () => {
 
   it('recusa valores ausentes ou inválidos', () => {
     expect(checkDbUrl(undefined, STAGING)).toEqual(['SUPABASE_DB_URL ausente.']);
-    expect(checkDbUrl('não é url', STAGING)).toEqual(['SUPABASE_DB_URL não é uma URL válida.']);
+    expect(checkDbUrl('postgresql://postgres.x:pw@h:porta/postgres', STAGING)).toEqual([expect.stringMatching(/^SUPABASE_DB_URL não é uma URL válida\. Se a senha/)]);
     expect(checkDbUrl(url(STAGING), undefined)).toEqual(['EXPECTED_PROJECT_REF ausente ou inválido.']);
     expect(checkDbUrl(url(STAGING), 'curto')).toEqual(['EXPECTED_PROJECT_REF ausente ou inválido.']);
   });
 
+  it('aponta os erros comuns de montar a string à mão', () => {
+    expect(checkDbUrl(` ${url(STAGING)}`, STAGING)).toEqual(['tem espaço ou quebra de linha; copie a string de novo, sem eles.']);
+    expect(checkDbUrl(`${url(STAGING)}\n`, STAGING)).toEqual(['tem espaço ou quebra de linha; copie a string de novo, sem eles.']);
+    expect(checkDbUrl(url(STAGING, { password: 'a b' }), STAGING)).toEqual(['tem espaço ou quebra de linha; copie a string de novo, sem eles.']);
+    expect(checkDbUrl(`"${url(STAGING)}"`, STAGING)).toEqual(['está entre aspas; salve o segredo sem elas.']);
+    expect(checkDbUrl(`'${url(STAGING)}'`, STAGING)).toEqual(['está entre aspas; salve o segredo sem elas.']);
+    expect(checkDbUrl(url(STAGING, { password: '[senha]' }), STAGING)).toEqual([expect.stringMatching(/^tem colchetes/)]);
+    expect(checkDbUrl(url(STAGING, { password: 'se@nha' }), STAGING)).toEqual([expect.stringMatching(/^tem mais de um @\. Se a senha/)]);
+    expect(checkDbUrl(url(STAGING, { password: 'se%nha' }), STAGING)).toEqual([expect.stringMatching(/^tem um % que não forma/)]);
+  });
+
+  it('aceita uma senha com caracteres especiais codificados', () => {
+    expect(checkDbUrl(url(STAGING, { password: 'se%40nha%23' }), STAGING)).toEqual([]);
+  });
+
+  it('dá a dica dos caracteres especiais quando a URL não abre', () => {
+    for (const password of ['se#nha', 'se/nha', 'se?nha']) {
+      const problems = checkDbUrl(url(STAGING, { password }), STAGING);
+      expect(problems.join(' ')).toMatch(/Se a senha tem caracteres como/);
+    }
+  });
+
   it('nunca devolve a senha nas mensagens', () => {
-    const cases = [url(PROD), url(STAGING, { host: 'x.test', port: '1', db: 'y', scheme: 'mysql' }), 'não é url'];
+    const cases = [
+      url(PROD),
+      url(STAGING, { host: 'x.test', port: '1', db: 'y', scheme: 'mysql' }),
+      'não é url',
+      ...['segredo#1', 'segredo/1', 'segredo?1', 'segredo@1', '[segredo1]', 'segredo 1', 'segredo%1'].map((password) =>
+        url(STAGING, { password }),
+      ),
+    ];
     for (const value of cases) {
-      for (const problem of checkDbUrl(value, STAGING)) expect(problem).not.toContain(SECRET);
+      for (const problem of checkDbUrl(value, STAGING)) {
+        expect(problem).not.toContain(SECRET);
+        expect(problem).not.toContain('segredo');
+      }
     }
   });
 });
