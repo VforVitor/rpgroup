@@ -24,7 +24,9 @@ export function createApp(deps: AppDeps) {
   app.use('*', cors({ origin: (origin) => (deps.isAllowedOrigin(origin) ? origin : null), allowMethods: ['GET'], allowHeaders: ['Authorization'], maxAge: 600 }));
 
   // O commit já é público (repositório aberto); o smoke test usa para saber se a versão nova entrou.
-  app.get('/health', (c) => c.json({ status: 'ok', commit: deps.commit }));
+  // TREINO: erro de tipo de propósito (string | null em string). Este PR não pode ser mergeado.
+  const commit: string = deps.commit;
+  app.get('/health', (c) => c.json({ status: 'ok', commit }));
 
   app.get('/me', requireUser({ keys: deps.keys, issuer: deps.issuer }), async (c) => {
     const user = c.get('user');
