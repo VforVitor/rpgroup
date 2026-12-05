@@ -90,6 +90,7 @@ Rode tudo a partir da raiz do repositório. O Supabase local precisa do Docker r
 - Build: `npm run build`
 - Guarda das migrações (a mesma do CI; falha se uma migração da main foi alterada): `npm run check:migrations -- origin/main`
 - CI: `.github/workflows/ci.yml` (lint, tipos, testes, auditoria, migrações, banco e build) e `codeql.yml` (análise de segurança)
+- Deploy: `.github/workflows/deploy.yml`, depois do CI na `main` (staging, depois produção; ADR-45 e `docs/operacao.md`)
 - E-mails do Supabase local (códigos de login): Mailpit em `http://127.0.0.1:54324`
 - Ambientes hospedados, deploy e rollback: `docs/operacao.md`
 - Smoke test contra um ambiente publicado: `npm run smoke` (variáveis em `scripts/smoke.ts`)
