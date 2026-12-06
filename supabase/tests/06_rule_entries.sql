@@ -56,10 +56,10 @@ insert into public.rule_entries (ruleset_id, kind, name, source_path, source, bo
 
 select plan(13);
 
--- Leitura
+-- Leitura. As contagens do Shinobi no Sho olham só as fixtures, porque o seed também tem entradas.
 select pg_temp.login_as('e0000000-0000-4000-8000-000000000001');
 select is((select count(*)::int from public.rule_entries r join public.rulesets s on s.id = r.ruleset_id
-           where s.name = 'Naruto Shinobi no Sho'), 2,
+           where s.name = 'Naruto Shinobi no Sho' and r.source_path like 'Poderes > Raiton%'), 2,
   'quem joga uma campanha do sistema lê as entradas dele');
 select is((select count(*)::int from public.rule_entries where ruleset_id = 'ee000000-0000-4000-8000-0000000000ee'), 0,
   'e não lê as de outro sistema');

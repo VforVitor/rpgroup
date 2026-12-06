@@ -3,6 +3,7 @@ import type { HonoJsonWebKey } from 'hono/utils/jwt/jws';
 import { createApp } from '../src/app.ts';
 import { createOriginMatcher } from '../src/origins.ts';
 import type { GetOwnProfile } from '../src/profiles.ts';
+import type { RuleEntry, SearchRules } from '../src/rules.ts';
 import { ISSUER, makeSigningKey, makeToken } from './helpers.ts';
 
 const USER_ID = 'a0000000-0000-4000-8000-000000000001';
@@ -20,21 +21,34 @@ beforeAll(async () => {
   ({ privateJwk: otherPrivateJwk } = await makeSigningKey('key-1'));
 });
 
+const CANHAO: RuleEntry = {
+  id: 'e0000000-0000-4000-8000-000000000002',
+  kind: 'effect',
+  name: 'Canhão',
+  source: 'Livro Básico, p. 95',
+  sourcePath: 'Poderes > Ninpou (Arte Ninja) > Canhão',
+  data: { level: 1 },
+  body: 'Texto inventado.',
+};
+
 function setup(
   getOwnProfile: GetOwnProfile = () => Promise.resolve({ id: USER_ID, display_name: 'Ana' }),
   isAllowedOrigin = createOriginMatcher(WEB_ORIGIN),
+  searchRules: SearchRules = () => Promise.resolve([CANHAO]),
 ) {
   const spy = vi.fn(getOwnProfile);
+  const searchSpy = vi.fn(searchRules);
   const app = createApp({
     keys: () => Promise.resolve([publicJwk]),
     issuer: ISSUER,
     getOwnProfile: spy,
+    searchRules: searchSpy,
     isAllowedOrigin,
     commit: COMMIT,
   });
   const get = (path: string, token?: string) =>
     app.request(path, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
-  return { app, get, getOwnProfile: spy };
+  return { app, get, getOwnProfile: spy, searchRules: searchSpy };
 }
 
 describe('GET /health', () => {
@@ -91,6 +105,65 @@ describe('GET /me', () => {
     const res = await get('/me', await makeAuth());
     expect(res.status).toBe(401);
     expect(getOwnProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /rules/search', () => {
+  it('busca com o token do próprio usuário e devolve os resultados', async () => {
+    const { get, searchRules } = setup();
+    const token = await makeToken(privateJwk);
+
+    const res = await get('/rules/search?q=' + encodeURIComponent('  Canhão '), token);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ results: [CANHAO] });
+    expect(searchRules).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, 'Canhão');
+  });
+
+  it('devolve lista vazia quando nada é encontrado', async () => {
+    const { get } = setup(undefined, undefined, () => Promise.resolve([]));
+    const res = await get('/rules/search?q=nada', await makeToken(privateJwk));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ results: [] });
+  });
+
+  it.each([
+    ['sem consulta', '/rules/search'],
+    ['consulta vazia', '/rules/search?q='],
+    ['só espaços', '/rules/search?q=%20%20%20'],
+    ['mais de 100 caracteres', '/rules/search?q=' + 'a'.repeat(101)],
+  ])('recusa com 400: %s', async (_case, path) => {
+    const { get, searchRules } = setup();
+    const res = await get(path, await makeToken(privateJwk));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid_query' });
+    expect(searchRules).not.toHaveBeenCalled();
+  });
+
+  it('aceita exatamente 100 caracteres', async () => {
+    const { get, searchRules } = setup();
+    const res = await get('/rules/search?q=' + 'a'.repeat(100), await makeToken(privateJwk));
+    expect(res.status).toBe(200);
+    expect(searchRules).toHaveBeenCalledOnce();
+  });
+
+  it('exige login', async () => {
+    const { get, searchRules } = setup();
+    const res = await get('/rules/search?q=canhao');
+    expect(res.status).toBe(401);
+    expect(searchRules).not.toHaveBeenCalled();
+  });
+
+  it('devolve 500 genérico, sem a consulta nem detalhes, quando a busca falha', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { get } = setup(undefined, undefined, () => Promise.reject(new Error('Falha na busca de regras: 57014')));
+
+    const res = await get('/rules/search?q=consulta-reservada', await makeToken(privateJwk));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'internal_error' });
+    expect(JSON.stringify(error.mock.calls)).not.toContain('consulta-reservada');
+    error.mockRestore();
   });
 });
 

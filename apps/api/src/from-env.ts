@@ -3,6 +3,7 @@ import { cachedJwks } from './auth.ts';
 import type { Env } from './env.ts';
 import { createOriginMatcher } from './origins.ts';
 import { supabaseGetOwnProfile } from './profiles.ts';
+import { supabaseSearchRules } from './rules.ts';
 
 /** Monta a API com as dependências reais, a partir do ambiente já validado. */
 export function createAppFromEnv(env: Env) {
@@ -15,6 +16,7 @@ export function createAppFromEnv(env: Env) {
     keys: cachedJwks(`${authUrl}/.well-known/jwks.json`),
     issuer: authUrl,
     getOwnProfile: supabaseGetOwnProfile(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    searchRules: supabaseSearchRules(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     isAllowedOrigin: createOriginMatcher(env.WEB_ORIGIN, preview),
     commit: env.RENDER_GIT_COMMIT ?? null,
   });
