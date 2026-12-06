@@ -39,8 +39,14 @@ function fakeSupabase(
   return { client: { auth } as unknown as SupabaseClient, auth, emit };
 }
 
+/** Responde /me com o corpo dado; as outras rotas da tela inicial respondem listas vazias. */
 function stubFetch(status: number, body: unknown) {
-  const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
+  const fetchFn = vi.fn<typeof fetch>((input) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    if (url.endsWith('/campaigns')) return Promise.resolve(new Response(JSON.stringify({ campaigns: [] })));
+    if (url.endsWith('/rulesets')) return Promise.resolve(new Response(JSON.stringify({ rulesets: [] })));
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  });
   vi.stubGlobal('fetch', fetchFn);
   return fetchFn;
 }

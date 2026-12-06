@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HonoJsonWebKey } from 'hono/utils/jwt/jws';
-import { createApp } from '../src/app.ts';
+import { createApp, type AppDeps } from '../src/app.ts';
+import type { Campaign, CreateCampaign, ListCampaigns, ListRulesets } from '../src/campaigns.ts';
 import { createOriginMatcher } from '../src/origins.ts';
 import type { GetOwnProfile } from '../src/profiles.ts';
 import type { RuleEntry, SearchRules } from '../src/rules.ts';
@@ -31,24 +32,45 @@ const CANHAO: RuleEntry = {
   body: 'Texto inventado.',
 };
 
-function setup(
-  getOwnProfile: GetOwnProfile = () => Promise.resolve({ id: USER_ID, display_name: 'Ana' }),
-  isAllowedOrigin = createOriginMatcher(WEB_ORIGIN),
-  searchRules: SearchRules = () => Promise.resolve([CANHAO]),
-) {
-  const spy = vi.fn(getOwnProfile);
-  const searchSpy = vi.fn(searchRules);
+const NARUTO = { id: 'b0000000-0000-4000-8000-000000000001', name: 'Naruto Shinobi no Sho' };
+const CAMPAIGN: Campaign = { id: 'c0000000-0000-4000-8000-000000000001', name: 'Campanha A', role: 'gm', ruleset: NARUTO.name };
+const NEW_ID = 'c0000000-0000-4000-8000-000000000099';
+
+type Overrides = {
+  getOwnProfile?: GetOwnProfile;
+  searchRules?: SearchRules;
+  listRulesets?: ListRulesets;
+  listCampaigns?: ListCampaigns;
+  createCampaign?: CreateCampaign;
+  isAllowedOrigin?: AppDeps['isAllowedOrigin'];
+};
+
+function setup(overrides: Overrides = {}) {
+  const getOwnProfile = vi.fn(overrides.getOwnProfile ?? (() => Promise.resolve({ id: USER_ID, display_name: 'Ana' })));
+  const searchRules = vi.fn(overrides.searchRules ?? (() => Promise.resolve([CANHAO])));
+  const listRulesets = vi.fn(overrides.listRulesets ?? (() => Promise.resolve([NARUTO])));
+  const listCampaigns = vi.fn(overrides.listCampaigns ?? (() => Promise.resolve([CAMPAIGN])));
+  const createCampaign = vi.fn(overrides.createCampaign ?? (() => Promise.resolve({ id: NEW_ID })));
   const app = createApp({
     keys: () => Promise.resolve([publicJwk]),
     issuer: ISSUER,
-    getOwnProfile: spy,
-    searchRules: searchSpy,
-    isAllowedOrigin,
+    getOwnProfile,
+    searchRules,
+    listRulesets,
+    listCampaigns,
+    createCampaign,
+    isAllowedOrigin: overrides.isAllowedOrigin ?? createOriginMatcher(WEB_ORIGIN),
     commit: COMMIT,
   });
   const get = (path: string, token?: string) =>
     app.request(path, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
-  return { app, get, getOwnProfile: spy, searchRules: searchSpy };
+  const post = (path: string, body: string, token?: string) =>
+    app.request(path, {
+      method: 'POST',
+      body,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+  return { app, get, post, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign };
 }
 
 describe('GET /health', () => {
@@ -72,14 +94,14 @@ describe('GET /me', () => {
   });
 
   it('devolve 404 quando o RLS não mostra o perfil', async () => {
-    const { get } = setup(() => Promise.resolve(null));
+    const { get } = setup({ getOwnProfile: () => Promise.resolve(null) });
     const res = await get('/me', await makeToken(privateJwk));
     expect(res.status).toBe(404);
   });
 
   it('devolve 500 genérico, sem detalhes, quando a consulta falha', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { get } = setup(() => Promise.reject(new Error('banco fora do ar')));
+    const { get } = setup({ getOwnProfile: () => Promise.reject(new Error('banco fora do ar')) });
 
     const res = await get('/me', await makeToken(privateJwk));
 
@@ -121,7 +143,7 @@ describe('GET /rules/search', () => {
   });
 
   it('devolve lista vazia quando nada é encontrado', async () => {
-    const { get } = setup(undefined, undefined, () => Promise.resolve([]));
+    const { get } = setup({ searchRules: () => Promise.resolve([]) });
     const res = await get('/rules/search?q=nada', await makeToken(privateJwk));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ results: [] });
@@ -156,13 +178,118 @@ describe('GET /rules/search', () => {
 
   it('devolve 500 genérico, sem a consulta nem detalhes, quando a busca falha', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { get } = setup(undefined, undefined, () => Promise.reject(new Error('Falha na busca de regras: 57014')));
+    const { get } = setup({ searchRules: () => Promise.reject(new Error('Falha na busca de regras: 57014')) });
 
     const res = await get('/rules/search?q=consulta-reservada', await makeToken(privateJwk));
 
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: 'internal_error' });
     expect(JSON.stringify(error.mock.calls)).not.toContain('consulta-reservada');
+    error.mockRestore();
+  });
+});
+
+describe('GET /rulesets', () => {
+  it('lista os sistemas com o token do próprio usuário', async () => {
+    const { get, listRulesets } = setup();
+    const token = await makeToken(privateJwk);
+    const res = await get('/rulesets', token);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ rulesets: [NARUTO] });
+    expect(listRulesets).toHaveBeenCalledWith({ id: USER_ID, accessToken: token });
+  });
+
+  it('exige login', async () => {
+    const { get, listRulesets } = setup();
+    expect((await get('/rulesets')).status).toBe(401);
+    expect(listRulesets).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /campaigns', () => {
+  it('lista as campanhas do usuário com o token dele', async () => {
+    const { get, listCampaigns } = setup();
+    const token = await makeToken(privateJwk);
+    const res = await get('/campaigns', token);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ campaigns: [CAMPAIGN] });
+    expect(listCampaigns).toHaveBeenCalledWith({ id: USER_ID, accessToken: token });
+  });
+
+  it('exige login', async () => {
+    const { get, listCampaigns } = setup();
+    expect((await get('/campaigns')).status).toBe(401);
+    expect(listCampaigns).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /campaigns', () => {
+  const body = (value: unknown) => JSON.stringify(value);
+
+  it('cria a campanha com o token do usuário, o nome sem espaços nas pontas, e devolve 201', async () => {
+    const { post, createCampaign } = setup();
+    const token = await makeToken(privateJwk);
+
+    const res = await post('/campaigns', body({ name: '  Konoha  ', rulesetId: NARUTO.id }), token);
+
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: NEW_ID });
+    expect(createCampaign).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, { name: 'Konoha', rulesetId: NARUTO.id });
+  });
+
+  it('aceita exatamente 120 caracteres', async () => {
+    const { post, createCampaign } = setup();
+    const res = await post('/campaigns', body({ name: 'a'.repeat(120), rulesetId: NARUTO.id }), await makeToken(privateJwk));
+    expect(res.status).toBe(201);
+    expect(createCampaign).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['JSON inválido', '{nome'],
+    ['sem nome', body({ rulesetId: NARUTO.id })],
+    ['nome só com espaços', body({ name: '   ', rulesetId: NARUTO.id })],
+    ['nome com mais de 120 caracteres', body({ name: 'a'.repeat(121), rulesetId: NARUTO.id })],
+    ['sistema que não é um uuid', body({ name: 'Konoha', rulesetId: 'naruto' })],
+    ['campo a mais', body({ name: 'Konoha', rulesetId: NARUTO.id, role: 'player' })],
+    ['lista em vez de objeto', body([{ name: 'Konoha', rulesetId: NARUTO.id }])],
+  ])('recusa com 400: %s', async (_case, raw) => {
+    const { post, createCampaign } = setup();
+    const res = await post('/campaigns', raw, await makeToken(privateJwk));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid_body' });
+    expect(createCampaign).not.toHaveBeenCalled();
+  });
+
+  it('recusa um corpo grande demais antes de ler', async () => {
+    const { post, createCampaign } = setup();
+    const res = await post('/campaigns', body({ name: 'a'.repeat(5000), rulesetId: NARUTO.id }), await makeToken(privateJwk));
+    expect(res.status).toBe(413);
+    expect(createCampaign).not.toHaveBeenCalled();
+  });
+
+  it('devolve 400 quando o sistema não existe', async () => {
+    const { post } = setup({ createCampaign: () => Promise.resolve({ error: 'unknown_ruleset' }) });
+    const res = await post('/campaigns', body({ name: 'Konoha', rulesetId: NARUTO.id }), await makeToken(privateJwk));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'unknown_ruleset' });
+  });
+
+  it('exige login', async () => {
+    const { post, createCampaign } = setup();
+    const res = await post('/campaigns', body({ name: 'Konoha', rulesetId: NARUTO.id }));
+    expect(res.status).toBe(401);
+    expect(createCampaign).not.toHaveBeenCalled();
+  });
+
+  it('devolve 500 genérico, sem o nome nem detalhes, quando a criação falha', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { post } = setup({ createCampaign: () => Promise.reject(new Error('Falha ao criar a campanha: 57014')) });
+
+    const res = await post('/campaigns', body({ name: 'nome-reservado', rulesetId: NARUTO.id }), await makeToken(privateJwk));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'internal_error' });
+    expect(JSON.stringify(error.mock.calls)).not.toContain('nome-reservado');
     error.mockRestore();
   });
 });
@@ -177,7 +304,7 @@ describe('rotas desconhecidas', () => {
 
 describe('CORS', () => {
   const preflight = (origin: string, isAllowedOrigin = createOriginMatcher(WEB_ORIGIN)) =>
-    setup(undefined, isAllowedOrigin).app.request('/me', {
+    setup({ isAllowedOrigin }).app.request('/me', {
       method: 'OPTIONS',
       headers: { Origin: origin, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' },
     });
@@ -188,6 +315,16 @@ describe('CORS', () => {
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe(WEB_ORIGIN);
     expect(res.headers.get('Access-Control-Allow-Headers')?.toLowerCase()).toContain('authorization');
     expect(res.headers.get('Access-Control-Allow-Credentials')).toBeNull();
+  });
+
+  it('libera POST com JSON, para criar campanhas', async () => {
+    const res = await setup().app.request('/campaigns', {
+      method: 'OPTIONS',
+      headers: { Origin: WEB_ORIGIN, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type' },
+    });
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe(WEB_ORIGIN);
+    expect(res.headers.get('Access-Control-Allow-Methods')).toContain('POST');
+    expect(res.headers.get('Access-Control-Allow-Headers')?.toLowerCase()).toContain('content-type');
   });
 
   it('não libera outras origens', async () => {

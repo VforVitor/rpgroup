@@ -49,3 +49,41 @@ export async function searchRules(
   if (!res.ok) throw new ApiError(res.status);
   return searchSchema.parse(await res.json()).results;
 }
+
+const rulesetsSchema = z.object({ rulesets: z.array(z.object({ id: z.uuid(), name: z.string() })) });
+const campaignSchema = z.object({ id: z.uuid(), name: z.string(), role: z.enum(['gm', 'player']), ruleset: z.string() });
+const campaignsSchema = z.object({ campaigns: z.array(campaignSchema) });
+const createdSchema = z.object({ id: z.uuid() });
+
+export type Ruleset = z.infer<typeof rulesetsSchema>['rulesets'][number];
+export type Campaign = z.infer<typeof campaignSchema>;
+
+/** Sistemas de regras que uma campanha nova pode usar. */
+export async function fetchRulesets(apiUrl: string, accessToken: string, fetchFn: typeof fetch = fetch): Promise<Ruleset[]> {
+  const res = await fetchFn(`${apiUrl}/rulesets`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw new ApiError(res.status);
+  return rulesetsSchema.parse(await res.json()).rulesets;
+}
+
+/** Campanhas de que o usuário participa, com o papel dele em cada uma. */
+export async function fetchCampaigns(apiUrl: string, accessToken: string, fetchFn: typeof fetch = fetch): Promise<Campaign[]> {
+  const res = await fetchFn(`${apiUrl}/campaigns`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw new ApiError(res.status);
+  return campaignsSchema.parse(await res.json()).campaigns;
+}
+
+/** Cria uma campanha com o usuário como mestre e devolve o id dela. */
+export async function createCampaign(
+  apiUrl: string,
+  accessToken: string,
+  input: { name: string; rulesetId: string },
+  fetchFn: typeof fetch = fetch,
+): Promise<string> {
+  const res = await fetchFn(`${apiUrl}/campaigns`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new ApiError(res.status);
+  return createdSchema.parse(await res.json()).id;
+}

@@ -1,5 +1,6 @@
 import { createApp } from './app.ts';
 import { cachedJwks } from './auth.ts';
+import { supabaseCreateCampaign, supabaseListCampaigns, supabaseListRulesets } from './campaigns.ts';
 import type { Env } from './env.ts';
 import { createOriginMatcher } from './origins.ts';
 import { supabaseGetOwnProfile } from './profiles.ts';
@@ -17,6 +18,9 @@ export function createAppFromEnv(env: Env) {
     issuer: authUrl,
     getOwnProfile: supabaseGetOwnProfile(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     searchRules: supabaseSearchRules(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    listRulesets: supabaseListRulesets(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    listCampaigns: supabaseListCampaigns(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    createCampaign: supabaseCreateCampaign(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     isAllowedOrigin: createOriginMatcher(env.WEB_ORIGIN, preview),
     commit: env.RENDER_GIT_COMMIT ?? null,
   });

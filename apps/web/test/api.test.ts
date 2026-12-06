@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, fetchMe, searchRules } from '../src/api.ts';
+import { ApiError, createCampaign, fetchCampaigns, fetchMe, fetchRulesets, searchRules } from '../src/api.ts';
 
 const ME = { id: 'a0000000-0000-4000-8000-000000000001', displayName: 'Ana' };
 
@@ -57,5 +57,45 @@ describe('searchRules', () => {
   it('rejeita uma resposta fora do formato esperado', async () => {
     await expect(searchRules('http://api.test', 'token', 'x', fakeFetch(200, { results: [{ name: 'x' }] }))).rejects.toThrow();
     await expect(searchRules('http://api.test', 'token', 'x', fakeFetch(200, [CANHAO]))).rejects.toThrow();
+  });
+});
+
+const NARUTO = { id: 'b0000000-0000-4000-8000-000000000001', name: 'Naruto Shinobi no Sho' };
+const CAMPAIGN = { id: 'c0000000-0000-4000-8000-00000000000a', name: 'Campanha A', role: 'gm', ruleset: NARUTO.name };
+
+describe('fetchRulesets e fetchCampaigns', () => {
+  it('enviam o JWT e devolvem as listas', async () => {
+    const rulesetsFetch = fakeFetch(200, { rulesets: [NARUTO] });
+    await expect(fetchRulesets('http://api.test', 'token-123', rulesetsFetch)).resolves.toEqual([NARUTO]);
+    expect(rulesetsFetch).toHaveBeenCalledWith('http://api.test/rulesets', { headers: { Authorization: 'Bearer token-123' } });
+
+    const campaignsFetch = fakeFetch(200, { campaigns: [CAMPAIGN] });
+    await expect(fetchCampaigns('http://api.test', 'token-123', campaignsFetch)).resolves.toEqual([CAMPAIGN]);
+    expect(campaignsFetch).toHaveBeenCalledWith('http://api.test/campaigns', { headers: { Authorization: 'Bearer token-123' } });
+  });
+
+  it('lançam ApiError quando a API recusa e rejeitam respostas fora do formato', async () => {
+    await expect(fetchRulesets('http://api.test', 'token', fakeFetch(401, {}))).rejects.toMatchObject({ status: 401 });
+    await expect(fetchCampaigns('http://api.test', 'token', fakeFetch(500, {}))).rejects.toBeInstanceOf(ApiError);
+    await expect(fetchCampaigns('http://api.test', 'token', fakeFetch(200, { campaigns: [{ ...CAMPAIGN, role: 'admin' }] }))).rejects.toThrow();
+  });
+});
+
+describe('createCampaign', () => {
+  it('envia o JWT e o corpo em JSON, e devolve o id criado', async () => {
+    const id = 'c0000000-0000-4000-8000-000000000099';
+    const fetchFn = fakeFetch(201, { id });
+
+    await expect(createCampaign('http://api.test', 'token-123', { name: 'Konoha', rulesetId: NARUTO.id }, fetchFn)).resolves.toBe(id);
+    expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer token-123', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Konoha', rulesetId: NARUTO.id }),
+    });
+  });
+
+  it('lança ApiError quando a API recusa', async () => {
+    const promise = createCampaign('http://api.test', 'token', { name: 'x', rulesetId: NARUTO.id }, fakeFetch(400, { error: 'invalid_body' }));
+    await expect(promise).rejects.toMatchObject({ status: 400 });
   });
 });
