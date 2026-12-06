@@ -6,6 +6,7 @@
 --   ana@rpgroup.test    mestre da Campanha A, jogadora da Campanha B
 --   bruno@rpgroup.test  jogador da Campanha A, mestre da Campanha B
 --   carla@rpgroup.test  jogadora da Campanha A
+--   davi@rpgroup.test   sem campanha: não vê nada das campanhas nem do livro
 --
 -- Ana e Bruno mostram o papel por campanha (ADR-06): a mesma pessoa é mestre numa e jogadora noutra.
 
@@ -22,7 +23,8 @@ select
 from (values
   ('a0000000-0000-4000-8000-000000000001'::uuid, 'ana@rpgroup.test',   'Ana'),
   ('a0000000-0000-4000-8000-000000000002'::uuid, 'bruno@rpgroup.test', 'Bruno'),
-  ('a0000000-0000-4000-8000-000000000003'::uuid, 'carla@rpgroup.test', 'Carla')
+  ('a0000000-0000-4000-8000-000000000003'::uuid, 'carla@rpgroup.test', 'Carla'),
+  ('a0000000-0000-4000-8000-000000000004'::uuid, 'davi@rpgroup.test',  'Davi')
 ) as u (id, email, display_name);
 
 insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
@@ -52,3 +54,22 @@ insert into public.sessions (campaign_id, number, played_on) values
   ('c0000000-0000-4000-8000-00000000000a', 1, '2026-10-17'),
   ('c0000000-0000-4000-8000-00000000000a', 2, '2026-11-21'),
   ('c0000000-0000-4000-8000-00000000000b', 1, '2026-11-07');
+
+-- Entradas do livro inventadas, para a busca funcionar no ambiente local sem o PDF.
+-- As de verdade vêm do script de ingestão (apps/api/scripts/ingest-book.ts).
+insert into public.rule_entries (id, ruleset_id, parent_id, kind, name, source_path, source, data, body, language)
+select v.id, r.id, v.parent_id, v.kind, v.name, v.source_path, v.source, v.data, v.body, r.language
+from public.rulesets r
+cross join (values
+  ('e0000000-0000-4000-8000-000000000001'::uuid, null::uuid, 'power', 'Ninpou (Arte Ninja)',
+   'Poderes > Ninpou (Arte Ninja)', 'Livro Básico, p. 91', '{}'::jsonb,
+   'Texto inventado do poder Ninpou para o ambiente local.'),
+  ('e0000000-0000-4000-8000-000000000002'::uuid, 'e0000000-0000-4000-8000-000000000001'::uuid, 'effect', 'Canhão',
+   'Poderes > Ninpou (Arte Ninja) > Canhão', 'Livro Básico, p. 95',
+   '{"level": 1, "action": "Padrão", "damage": "comum do poder"}'::jsonb,
+   'Texto inventado: um disparo do elemento contra um alvo.'),
+  ('e0000000-0000-4000-8000-000000000003'::uuid, null::uuid, 'aptitude', 'Acuidade',
+   'Aptidões > Acuidade', 'Livro Básico, p. 61', '{"category": "combate", "prerequisite": "Destreza 3"}'::jsonb,
+   'Texto inventado: usar a Destreza no lugar da Força em armas leves.')
+) as v (id, parent_id, kind, name, source_path, source, data, body)
+where r.name = 'Naruto Shinobi no Sho';
