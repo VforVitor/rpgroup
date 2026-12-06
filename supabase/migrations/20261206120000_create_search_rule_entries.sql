@@ -8,7 +8,7 @@ create function public.search_rule_entries(p_query text, p_limit integer default
 returns table (id uuid, kind text, name text, source text, source_path text, data jsonb, body text)
 language sql
 stable
-security invoker
+security definer
 set search_path = ''
 as $$
   with q as (
