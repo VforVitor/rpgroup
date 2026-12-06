@@ -1,0 +1,209 @@
+{
+  "book": "Naruto Shinobi no Sho, Livro Básico 4.1b",
+  "totals": {
+    "entries": 658,
+    "byKind": {
+      "rule": 518,
+      "aptitude": 82,
+      "power": 9,
+      "effect": 49
+    },
+    "invalid": 0
+  },
+  "entries": [
+    {
+      "sourcePath": "PERGAMINHO I: O BÁSICO > Mecânica Básica: Testes com Dados",
+      "kind": "rule",
+      "name": "Mecânica Básica: Testes com Dados",
+      "source": "Livro Básico, p. 18",
+      "data": {},
+      "bodyLines": 27,
+      "bodySha256": "c2bed734773be5d3d6aa139142cbc6539e107032c271760bed17dab8cca47a4b"
+    },
+    {
+      "sourcePath": "Aptidões > Descrições das Aptidões > Aptidões de Combate > Acuidade",
+      "kind": "aptitude",
+      "name": "Acuidade",
+      "source": "Livro Básico, p. 61",
+      "data": {
+        "category": "combate",
+        "prerequisite": "Destreza 3"
+      },
+      "bodyLines": 19,
+      "bodySha256": "c3f7deda924d4ab030f7f5d70378913715217e09ec2c127c1735740d2b69be9b"
+    },
+    {
+      "sourcePath": "Aptidões > Descrições das Aptidões > Aptidões de Combate > Ambidestria",
+      "kind": "aptitude",
+      "name": "Ambidestria",
+      "source": "Livro Básico, p. 61",
+      "data": {
+        "category": "combate",
+        "prerequisite": "Combate Corporal 12"
+      },
+      "bodyLines": 15,
+      "bodySha256": "d5d0bcea3b13b53e7f416e38c694245c38153545cbf2296c1ca72ce9bb88dea4"
+    },
+    {
+      "sourcePath": "Aptidões > Descrições das Aptidões > Aptidões de Combate > De Pé",
+      "kind": "aptitude",
+      "name": "De Pé",
+      "source": "Livro Básico, p. 63",
+      "data": {
+        "category": "combate"
+      },
+      "bodyLines": 5,
+      "bodySha256": "be73479066b3571922d742216b5cf9f82ec7e661582dce6c2f1266f5aeb334aa"
+    },
+    {
+      "sourcePath": "Aptidões > Descrições das Aptidões > Aptidões de Técnicas > Potencializar [Meta]",
+      "kind": "aptitude",
+      "name": "Potencializar",
+      "source": "Livro Básico, p. 74",
+      "data": {
+        "category": "tecnica",
+        "prerequisite": "Espírito 8 ou Inteligência 8",
+        "meta": true
+      },
+      "bodyLines": 10,
+      "bodySha256": "29dd8dc8658db461fdac94f3234498e64b56d8dde07cf1b554ce9357b6ef2ae7"
+    },
+    {
+      "sourcePath": "Aptidões > Descrições das Aptidões > Aptidões Shinobi > Clone",
+      "kind": "aptitude",
+      "name": "Clone",
+      "source": "Livro Básico, p. 76",
+      "data": {
+        "category": "shinobi",
+        "prerequisite": "Espírito 6"
+      },
+      "bodyLines": 65,
+      "bodySha256": "f7ef0d934ff9643f2d0a5a9f4e92b77d8517c5594aa7e8e051f6952bbc252fc0"
+    },
+    {
+      "sourcePath": "Poderes > Descrições dos Poderes Comuns > Ninpou (Arte Ninja) > Efeitos de Nível 2 > Orbe",
+      "kind": "effect",
+      "name": "Orbe",
+      "source": "Livro Básico, p. 96",
+      "data": {
+        "level": 2,
+        "availableFor": "Ninpou e todos os elementos básicos",
+        "action": "Padrão",
+        "range": "comum do poder",
+        "target": "Uma criatura",
+        "damage": "comum do poder",
+        "duration": "Instantânea"
+      },
+      "bodyLines": 12,
+      "bodySha256": "4132fa8300d3eefe48fd3189ed5e93951fe433edf2e8137b867dbc40f0b96231"
+    },
+    {
+      "sourcePath": "Poderes > Descrições dos Poderes Comuns > Ninpou (Arte Ninja) > Efeitos de Nível 2 > Raio",
+      "kind": "effect",
+      "name": "Raio",
+      "source": "Livro Básico, p. 96",
+      "data": {
+        "level": 2,
+        "availableFor": "Ninpou e todos os elementos básicos",
+        "action": "Padrão",
+        "range": "Comum do poder",
+        "target": "Uma ou mais criaturas (ver texto)",
+        "damage": "2 por nível do poder",
+        "duration": "Instantânea"
+      },
+      "bodyLines": 17,
+      "bodySha256": "ced9c289de8181d3f5293aea2d54fe4927dd711f9a3bfa97e8b252405ee7486a"
+    },
+    {
+      "sourcePath": "Poderes > Descrições dos Poderes Comuns > Ninpou (Arte Ninja) > Efeitos de Nível 4 > Energizar",
+      "kind": "effect",
+      "name": "Energizar",
+      "source": "Livro Básico, p. 100",
+      "data": {
+        "level": 4,
+        "availableFor": "Ninpou e todos os elementos básicos",
+        "action": "Parcial",
+        "range": "Pessoal",
+        "target": "Arma ou compartimento com projéteis",
+        "damage": "ver texto",
+        "duration": "Sustentada"
+      },
+      "bodyLines": 31,
+      "bodySha256": "d1660fd14bd70221790ea797f463b8de88de039cbc143ad043b86d340e309f3a"
+    },
+    {
+      "sourcePath": "Poderes > Descrições dos Poderes Comuns > Ninpou (Arte Ninja) > Efeitos de Nível 4 > Nuvem",
+      "kind": "effect",
+      "name": "Nuvem",
+      "source": "Livro Básico, p. 100",
+      "data": {
+        "level": 4,
+        "availableFor": "Ninpou, Doton, Fuuton e Suiton",
+        "action": "Padrão",
+        "range": "comum do poder",
+        "target": "o ambiente",
+        "area": "círculo com dobro do tamanho",
+        "damage": "ver texto",
+        "duration": "Concentração"
+      },
+      "bodyLines": 30,
+      "bodySha256": "81d5b7fe79b46e26f7bf92fb979c14857886ac2b865c80fea64a8d14fc54ad96"
+    },
+    {
+      "sourcePath": "Poderes > Descrições dos Poderes Comuns > Fuuton (Elemento Vento) > Efeitos de Nível 7 > Lâmina de Vento",
+      "kind": "effect",
+      "name": "Lâmina de Vento",
+      "source": "Livro Básico, p. 106",
+      "data": {
+        "level": 7,
+        "prerequisite": "Energizar",
+        "action": "Completa",
+        "range": "5m",
+        "target": "Uma criatura",
+        "damage": "ver texto",
+        "duration": "Instantânea"
+      },
+      "bodyLines": 24,
+      "bodySha256": "b1a51978b3985a09aea0e72c1331454ff800bd09d8ced3205c4c3e6894dc7356"
+    },
+    {
+      "sourcePath": "Poderes > Descrições dos Poderes Comuns > Raiton (Elemento Trovão)",
+      "kind": "power",
+      "name": "Raiton (Elemento Trovão)",
+      "source": "Livro Básico, p. 109",
+      "data": {},
+      "bodyLines": 23,
+      "bodySha256": "5b2ab66f7237406aa60f2388b2b6ebfd23c3cdd05219db436781e6fe4c99f798"
+    },
+    {
+      "sourcePath": "Poderes > Descrições dos Poderes Comuns > Raiton (Elemento Trovão) > Efeitos de Nível 2 > Lâmina de Raios",
+      "kind": "effect",
+      "name": "Lâmina de Raios",
+      "source": "Livro Básico, p. 109",
+      "data": {
+        "level": 2,
+        "prerequisite": "Espírito 8",
+        "action": "Movimento",
+        "range": "Toque",
+        "damage": "ver texto",
+        "duration": "Sustentada (1 ataque)"
+      },
+      "bodyLines": 41,
+      "bodySha256": "18c381c15b00f83c3102b9b8166bd0df4c5adf4dbce021e8920d959c1a1e5135"
+    },
+    {
+      "sourcePath": "Poderes > Descrições dos Poderes Comuns > Iryou Ninjutsu (Ninjutsu Médico) > Chakra no Mesu (Bisturi de Chakra)",
+      "kind": "effect",
+      "name": "Chakra no Mesu (Bisturi de Chakra)",
+      "source": "Livro Básico, p. 120",
+      "data": {
+        "prerequisite": "Iryou Ninjutsu nível 6",
+        "action": "Movimento",
+        "range": "Pessoal",
+        "duration": "Sustentada"
+      },
+      "bodyLines": 27,
+      "bodySha256": "127a5706aa871ab26fa9d8f3557e31e7506a5905e017321da82495a8216056f3"
+    }
+  ]
+}

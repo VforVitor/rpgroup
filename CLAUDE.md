@@ -88,6 +88,7 @@ Rode tudo a partir da raiz do repositório. O Supabase local precisa do Docker r
 - API local: copie `apps/api/.env.example` para `apps/api/.env` e rode `npm run dev -w @rpgroup/api` (precisa do Node 26, de `.nvmrc`)
 - Frontend local: copie `apps/web/.env.example` para `apps/web/.env.local` e rode `npm run dev -w @rpgroup/web` (abre em `http://localhost:5173`, a origem que a API libera no CORS por `WEB_ORIGIN`)
 - Ingestão do Livro Básico (o PDF fica fora do repositório): `npm run ingest:book -w @rpgroup/api -- --pdf <arquivo.pdf> --dry-run` só escreve os relatórios; sem `--dry-run`, grava com `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` do ambiente
+- Teste de regressão da ingestão contra o PDF real (pulado sem o PDF, como no CI): `$env:LIVRO_BASICO_PDF = "<arquivo.pdf>"` e depois `npm test -w @rpgroup/api`
 - Build: `npm run build`
 - Guarda das migrações (a mesma do CI; falha se uma migração da main foi alterada): `npm run check:migrations -- origin/main`
 - CI: `.github/workflows/ci.yml` (lint, tipos, testes, auditoria, migrações, banco e build) e `codeql.yml` (análise de segurança)
