@@ -43,6 +43,11 @@ describe('GET /rules/search com o Supabase local', () => {
     });
   });
 
+  it('acha sem os acentos, como se digita no celular (ADR-46)', async () => {
+    const { results } = resultsSchema(await (await search(ana, 'canhao')).json());
+    expect(results[0]?.name).toBe('Canhão');
+  });
+
   it('acha pelo texto, não só pelo nome', async () => {
     const { results } = resultsSchema(await (await search(ana, 'destreza')).json());
     expect(results.map((r) => r.name)).toContain('Acuidade');

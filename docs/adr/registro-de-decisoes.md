@@ -564,6 +564,26 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 - A chave do Render com acesso à conta inteira é um segredo poderoso no GitHub. Revisitar: o Render oferece chaves só de deploy para CI; trocar por uma delas se o plano permitir.
 - O plano gratuito do Render dorme sem uso, então o primeiro acesso depois de um tempo é lento, e o smoke test espera até 10 minutos.
 
+## Busca
+
+### ADR-46 — Busca sem diferença de acentos
+
+**Status:** Aceita. Detalha o ADR-27.
+
+**Decisão:** a busca do Shinobi no Sho ignora acentos, no nome e no texto. O sistema de regras passa a usar a configuração de busca `public.portuguese_unaccent`: uma cópia da `portuguese` que tira os acentos (extensão `unaccent`) antes de reduzir cada palavra ao radical. A função de busca também compara os nomes sem acentos.
+
+**Motivo:** na mesa, a consulta é digitada no celular, quase sempre sem acentos. "lamina de raios" precisa achar "Lâmina de Raios".
+
+**Alternativas descartadas:**
+
+- **`unaccent` direto na coluna gerada:** a função não é imutável, e o Postgres só aceita funções imutáveis em colunas geradas. Daria para envolvê-la numa função própria marcada como imutável, mas a configuração de busca é o caminho que o Postgres prevê para dicionários como o `unaccent`, e fica no sistema de regras, como pede o ADR-27.
+- **Mudar a configuração `portuguese` do próprio Postgres:** afetaria qualquer outro uso dela e não ficaria registrada no sistema de regras.
+
+**Custo aceito:**
+
+- O radical em português nem sempre junta plural e singular ("trovão" e "trovões", "metal" e "metais"). Isso vem do dicionário, não dos acentos, e fica para os evals mostrarem se pesa.
+- A coluna `search` é calculada na gravação. Se as regras do `unaccent` mudarem numa atualização do Postgres, as entradas antigas só são recalculadas quando forem regravadas, por exemplo rodando a ingestão de novo.
+
 ## Adiado e em aberto
 
 O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`. O resto fica para depois, quando os evals mostrarem necessidade.
