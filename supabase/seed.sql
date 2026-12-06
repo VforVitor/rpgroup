@@ -8,6 +8,8 @@
 --   carla@rpgroup.test  jogadora da Campanha A
 --   davi@rpgroup.test   sem campanha: não vê nada das campanhas nem do livro
 --
+-- Personagens: Kenji (PC da Carla) e Ryuu Sombrio (NPC oculto) na Campanha A; Hana (PC da Ana) na B.
+--
 -- Ana e Bruno mostram o papel por campanha (ADR-06): a mesma pessoa é mestre numa e jogadora noutra.
 
 insert into auth.users (
@@ -73,3 +75,22 @@ cross join (values
    'Texto inventado: usar a Destreza no lugar da Força em armas leves.')
 ) as v (id, parent_id, kind, name, source_path, source, data, body)
 where r.name = 'Naruto Shinobi no Sho';
+
+-- Personagens inventados. Na Campanha A, o PC da Carla conhece o Canhão como "Kaminari Dama", e o
+-- NPC oculto do mestre o conhece como "Sombra Venenosa": jogadores não veem nem um nem o outro.
+-- Na Campanha B, o PC da Ana, para conferir o isolamento entre campanhas.
+insert into public.characters (id, campaign_id, kind, owner_user_id, name, visibility) values
+  ('d0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-00000000000a', 'pc',
+   'a0000000-0000-4000-8000-000000000003', 'Kenji', 'public'),
+  ('d0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-00000000000a', 'npc',
+   null, 'Ryuu Sombrio', 'gm_only'),
+  ('d0000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-00000000000b', 'pc',
+   'a0000000-0000-4000-8000-000000000001', 'Hana', 'public');
+
+insert into public.character_techniques (id, character_id, campaign_id, entry_id, custom_name, power_level) values
+  ('d1000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001',
+   'c0000000-0000-4000-8000-00000000000a', 'e0000000-0000-4000-8000-000000000002', 'Kaminari Dama', 1),
+  ('d1000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000002',
+   'c0000000-0000-4000-8000-00000000000a', 'e0000000-0000-4000-8000-000000000002', 'Sombra Venenosa', 2),
+  ('d1000000-0000-4000-8000-000000000003', 'd0000000-0000-4000-8000-000000000003',
+   'c0000000-0000-4000-8000-00000000000b', 'e0000000-0000-4000-8000-000000000002', 'Dança das Folhas', 1);
