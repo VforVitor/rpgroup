@@ -349,8 +349,8 @@ Esta matriz é a especificação das políticas de RLS e a base dos testes de pe
 | `sessions` | Todas da campanha | Todas da campanha | Mestre |
 | `session_summaries` | Só aprovados | Todos | Mestre |
 | `rule_entries`, `rule_chunks` | Do sistema de regras das suas campanhas | Idem | Só o script de ingestão |
-| `characters` | PCs e NPCs públicos | Todos | Mestre; ficha só por mudança aprovada |
-| `character_techniques` | De PCs e NPCs públicos | Todas | Só por mudança aprovada |
+| `characters` | PCs e NPCs públicos | Todos | Mestre; ficha só por mudança aprovada. Na Fase 2, o mestre só cria e apaga (ADR-47) |
+| `character_techniques` | De PCs e NPCs públicos | Todas | Só por mudança aprovada. Na Fase 2, o mestre só cria; saem com o personagem (ADR-47) |
 | `character_changes` | Aprovadas, e as propostas por ele | Todas | Qualquer membro propõe; só o mestre decide |
 | `session_events`, `event_participants` | Aprovados e públicos | Todos | Mestre |
 | `campaign_rulings` | Aprovadas e públicas | Todas | Mestre |

@@ -584,6 +584,20 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 - O radical em português nem sempre junta plural e singular ("trovão" e "trovões", "metal" e "metais"). Isso vem do dicionário, não dos acentos, e fica para os evals mostrarem se pesa.
 - A coluna `search` é calculada na gravação. Se as regras do `unaccent` mudarem numa atualização do Postgres, as entradas antigas só são recalculadas quando forem regravadas, por exemplo rodando a ingestão de novo.
 
+## Personagens
+
+### ADR-47 — Personagens e técnicas só são criados e apagados antes das mudanças aprovadas
+
+**Status:** Aceita. Vale até a Fase 3, que traz as mudanças aprovadas (`character_changes`).
+
+**Decisão:** na Fase 2, o mestre cria personagens e técnicas e apaga personagens; as técnicas saem junto com o personagem. Ninguém edita um personagem nem uma técnica, e ninguém apaga uma técnica sozinha. O jogador não escreve nada. Quando a Fase 3 trouxer as mudanças aprovadas, uma nova migração troca a criação direta de técnicas pelo fluxo de aprovação.
+
+**Motivo:** a matriz de permissões diz que a ficha e as técnicas só mudam por mudança aprovada, mas a aprovação só chega na Fase 3, e a conversão das fichas da mesa (Fase 2) precisa gravar personagens antes disso. Criar é o estado inicial, não uma mudança; sem edição, a regra da matriz nunca é quebrada. Um erro de conversão se corrige apagando o personagem e convertendo de novo.
+
+**Alternativa descartada:** edição direta pelo mestre na Fase 2, retirada na Fase 3. Mais simples de usar, mas contradiz a matriz durante uma fase inteira e deixa um histórico de mudanças sem registro.
+
+**Custo aceito:** corrigir uma técnica errada exige apagar e recriar o personagem inteiro, o que só é tolerável enquanto as fichas são poucas e convertidas uma vez.
+
 ## Adiado e em aberto
 
 O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`. O resto fica para depois, quando os evals mostrarem necessidade.
