@@ -8,6 +8,7 @@ const orbe = {
   action: 'Padrão',
   range: 'comum do poder',
   target: 'Uma criatura',
+  area: 'Nuvem',
   damage: 'comum do poder',
   duration: 'Instantânea',
 };
