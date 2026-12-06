@@ -20,14 +20,21 @@ async function login(email: string) {
 const search = (token: string, q: string) =>
   app.request(`/rules/search?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${token}` } });
 
-const resultsSchema = (body: unknown) => body as { results: { name: string; kind: string; source: string; data: unknown }[] };
+const resultsSchema = (body: unknown) => body as { results: { name: string; kind: string; source: string; data: unknown; techniques: unknown }[] };
 
 let ana: string;
 let davi: string;
+let bruno: string;
+let carla: string;
 
 beforeAll(async () => {
   // Usuários do supabase/seed.sql: Ana joga campanhas do Shinobi no Sho; Davi não tem campanha.
-  [ana, davi] = await Promise.all([login('ana@rpgroup.test'), login('davi@rpgroup.test')]);
+  [ana, davi, bruno, carla] = await Promise.all([
+    login('ana@rpgroup.test'),
+    login('davi@rpgroup.test'),
+    login('bruno@rpgroup.test'),
+    login('carla@rpgroup.test'),
+  ]);
 });
 
 describe('GET /rules/search com o Supabase local', () => {
@@ -57,5 +64,32 @@ describe('GET /rules/search com o Supabase local', () => {
     const res = await search(davi, 'canhão');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ results: [] });
+  });
+});
+
+describe('busca pelo nome personalizado da técnica (ADR-30)', () => {
+  // Personagens do seed: Kenji (PC da Carla) e Ryuu Sombrio (NPC oculto) na Campanha A;
+  // Hana (PC da Ana) na Campanha B. Todos conhecem o efeito Canhão por outro nome.
+  const find = async (token: string, q: string) => resultsSchema(await (await search(token, q)).json()).results;
+
+  it('o jogador acha a definição do livro pelo nome que o personagem deu à técnica', async () => {
+    const [first] = await find(carla, 'kaminari dama');
+    expect(first).toMatchObject({
+      name: 'Canhão',
+      source: 'Livro Básico, p. 95',
+      techniques: [{ customName: 'Kaminari Dama', character: 'Kenji' }],
+    });
+  });
+
+  it('o jogador não acha pelo nome da técnica de um NPC oculto; o mestre acha', async () => {
+    expect(await find(carla, 'sombra venenosa')).toEqual([]);
+    const [first] = await find(ana, 'sombra venenosa');
+    expect(first).toMatchObject({ name: 'Canhão', techniques: [{ customName: 'Sombra Venenosa', character: 'Ryuu Sombrio' }] });
+  });
+
+  it('as técnicas de uma campanha não aparecem para quem é só de outra', async () => {
+    expect(await find(carla, 'danca das folhas')).toEqual([]);
+    const [first] = await find(bruno, 'danca das folhas');
+    expect(first).toMatchObject({ name: 'Canhão', techniques: [{ customName: 'Dança das Folhas', character: 'Hana' }] });
   });
 });

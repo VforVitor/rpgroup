@@ -73,6 +73,12 @@ function Entry({ entry, open }: { entry: RuleEntry; open: boolean }) {
       <summary>
         <strong>{entry.name}</strong> · {kindLabel(entry.kind)} · {entry.source}
       </summary>
+      {entry.techniques.length > 0 && (
+        <p>
+          Técnica de personagem:{' '}
+          {entry.techniques.map(({ customName, character }) => `${customName} (${character})`).join(', ')}
+        </p>
+      )}
       {fields.length > 0 && (
         <dl>
           {fields.map(({ label, value }) => (

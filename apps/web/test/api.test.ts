@@ -36,6 +36,7 @@ const CANHAO = {
   sourcePath: 'Poderes > Ninpou (Arte Ninja) > Canhão',
   data: { level: 1 },
   body: 'Texto inventado.',
+  techniques: [],
 };
 
 describe('searchRules', () => {

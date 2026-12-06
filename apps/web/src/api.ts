@@ -30,6 +30,7 @@ const ruleEntrySchema = z.object({
   sourcePath: z.string(),
   data: z.record(z.string(), z.unknown()),
   body: z.string(),
+  techniques: z.array(z.object({ customName: z.string(), character: z.string() })),
 });
 
 const searchSchema = z.object({ results: z.array(ruleEntrySchema) });
