@@ -51,7 +51,8 @@ from public.rulesets r
 cross join (values
   ('effect', 'Zarabatana',             'Fixture > Zarabatana',  'Sopro de dardos.'),
   ('effect', 'Zarabatana de Raios',  'Fixture > Raios',     'Dardos elétricos.'),
-  ('rule',   'Regra dos Dardos',       'Fixture > Dardos',      'Quem usa a Zarabatana de Raios acerta mais.')
+  ('rule',   'Regra dos Dardos',       'Fixture > Dardos',      'Quem usa a Zarabatana de Raios acerta mais.'),
+  ('effect', 'Ácido Bórico',           'Fixture > Ácido',       'Corrói o metal do alvo.')
 ) as v (kind, name, path, body)
 where r.name = 'Naruto Shinobi no Sho';
 insert into public.rule_entries (ruleset_id, kind, name, source_path, source, body, language)
@@ -62,7 +63,7 @@ insert into public.rule_entries (ruleset_id, kind, name, source_path, source, bo
   ('ff000000-0000-4000-8000-0000000000ff', 'rule', 'Zarabatana Secreta', 'X > Zarabatana', 'Livro X, p. 1',
    'Só do outro sistema.', 'simple');
 
-select plan(13);
+select plan(18);
 
 select is((select prosecdef from pg_proc where oid = 'public.search_rule_entries(text, integer)'::regprocedure), false,
   'a busca é security invoker: roda com as permissões de quem chama (ADR-14)');
@@ -79,6 +80,13 @@ select is(pg_temp.found('  ZARABATANA  '), pg_temp.found('zarabatana'),
   'ignora maiúsculas e espaços nas pontas');
 select is((select array_agg(n order by n) from unnest(pg_temp.found('raio')) n), array['Regra dos Dardos', 'Zarabatana de Raios'],
   'a busca em português encontra variações da palavra');
+
+-- Acentos (ADR-46)
+select is(pg_temp.found('acido'), array['Ácido Bórico'], 'acha o nome sem os acentos');
+select is(pg_temp.found('ACIDO BORICO'), array['Ácido Bórico'], 'nome igual sem acentos e sem diferença de maiúsculas');
+select is(pg_temp.found('Ácido'), pg_temp.found('acido'), 'com ou sem acento, o mesmo resultado');
+select is(pg_temp.found('corroi'), array['Ácido Bórico'], 'acha pelo texto sem os acentos');
+select is(pg_temp.found('ácidos bóricos'), array['Ácido Bórico'], 'acentos e variação da palavra juntos (plural)');
 
 -- Limites
 select is(pg_temp.found(''), '{}'::text[], 'consulta vazia não devolve nada');

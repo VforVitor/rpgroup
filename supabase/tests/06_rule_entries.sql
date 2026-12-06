@@ -97,9 +97,10 @@ select throws_ok($$ insert into public.rule_entries (ruleset_id, parent_id, kind
                             'rule', 'Filha', 'Filha', 'x', 'x', 'simple') $$,
   '23503', null, 'o pai é do mesmo sistema de regras');
 
--- Busca textual em português (ADR-27): encontra por variação da palavra
+-- Busca textual na configuração do sistema (ADR-27): encontra por variação da palavra
 select pg_temp.login_as('e0000000-0000-4000-8000-000000000001');
-select is((select name from public.rule_entries where search @@ plainto_tsquery('portuguese', 'lâmina raio')),
+select is((select name from public.rule_entries
+           where search @@ plainto_tsquery((select language from public.rulesets where name = 'Naruto Shinobi no Sho'), 'lâmina raio')),
   'Lâmina de Raios', 'a busca em português encontra a entrada por variações das palavras');
 -- A consulta usa o dicionário do outro sistema ('simple'): sem o RLS, ela acharia a entrada dele.
 select is((select count(*)::int from public.rule_entries where search @@ plainto_tsquery('simple', 'teste')
