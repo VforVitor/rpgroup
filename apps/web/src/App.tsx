@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { fetchMe, type Me } from './api.ts';
+import { RuleSearch } from './RuleSearch.tsx';
 import { CODE_LENGTH, isCompleteCode, normalizeCode, normalizeEmail, sendCodeError, verifyCodeError } from './login.ts';
 
 type Props = { supabase: SupabaseClient; apiUrl: string };
@@ -141,6 +142,7 @@ function Home({ supabase, apiUrl, accessToken }: { supabase: SupabaseClient; api
     <main>
       {failed ? <p role="alert">Não foi possível carregar o seu perfil.</p> : <h1>Olá, {me?.displayName ?? '…'}</h1>}
       <button type="button" onClick={() => void supabase.auth.signOut()}>Sair</button>
+      <RuleSearch apiUrl={apiUrl} accessToken={accessToken} />
     </main>
   );
 }
