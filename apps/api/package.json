@@ -9,12 +9,16 @@
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --exclude \"test/**/*.integration.test.ts\"",
-    "test:integration": "vitest run test/"
+    "test:integration": "vitest run test/",
+    "ingest:book": "node scripts/ingest-book.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "@supabase/supabase-js": "2.120.0",
     "hono": "4.13.23",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "pdfjs-dist": "6.5.438"
   }
 }

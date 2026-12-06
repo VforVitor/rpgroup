@@ -28,6 +28,7 @@ const effectData = z.strictObject({
   action: text.optional(),
   range: text.optional(),
   target: text.optional(),
+  area: text.optional(),
   damage: text.optional(),
   duration: text.optional(),
   chakraCost: chakraOverrideSchema.optional(),
