@@ -27,6 +27,18 @@ describe('extractFields', () => {
     expect(extractFields('aptitude', lines).fields).toEqual({ prerequisite: 'Espírito 8 ou Inteligência 8' });
   });
 
+  it('separa dois rótulos na mesma linha, e só o último continua na linha de baixo', () => {
+    const lines = [
+      line(500, ['Dano:'], ' ver texto', ['Custo de Chakra:'], ' 3'),
+      line(485, ['Ação:'], ' Completa ', ['Alcance'], ': 5m e'),
+      line(470, 'mais um pouco'),
+    ];
+    expect(extractFields('effect', lines)).toEqual({
+      fields: { damage: 'ver texto', action: 'Completa', range: '5m e mais um pouco' },
+      unknownLabels: ['Custo de Chakra'],
+    });
+  });
+
   it('para quando a próxima linha abre outro rótulo', () => {
     const lines = [line(500, ['Alvo:'], ' Uma criatura'), line(485, ['Dano:'], ' 2 por nível')];
     expect(extractFields('effect', lines).fields).toEqual({ target: 'Uma criatura', damage: '2 por nível' });

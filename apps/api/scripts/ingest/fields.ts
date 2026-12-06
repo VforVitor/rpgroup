@@ -26,15 +26,38 @@ const TEXT_LABELS = new Set(['benefício', 'benefícios', 'normal', 'especial', 
 
 export type ExtractedFields = { fields: Record<string, string>; unknownLabels: string[] };
 
-function labelOf(line: Line): { label: string; rest: string } | undefined {
-  const [first, ...others] = line.segments;
-  if (!first?.bold) return undefined;
-  const bold = first.text.trim();
-  const after = others.map((s) => s.text).join('');
-  // O dois-pontos ora vem dentro do negrito ("Ação:"), ora logo depois ("Pré-requisito" + ": ...").
-  if (bold.endsWith(':')) return { label: bold.slice(0, -1).trim(), rest: after };
-  if (after.trimStart().startsWith(':')) return { label: bold, rest: after.trimStart().slice(1) };
-  return undefined;
+type Labeled = { label: string; rest: string };
+
+/**
+ * Os pares "Rótulo: valor" de uma linha que começa com rótulo. Uma linha pode ter mais de um
+ * par, como em "Dano: ver texto   Custo de Chakra: 3" (Livro Básico, p. 100): cada valor vai
+ * até o próximo rótulo em negrito.
+ */
+function labelsOf(line: Line): Labeled[] {
+  const pairs: Labeled[] = [];
+  const segments = line.segments;
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i];
+    if (!segment) continue;
+    const bold = segment.bold ? segment.text.trim() : '';
+    const next = segments[i + 1]?.text ?? '';
+    let label: string | undefined;
+    // O dois-pontos ora vem dentro do negrito ("Ação:"), ora logo depois ("Pré-requisito" + ": ...").
+    if (bold.endsWith(':')) label = bold.slice(0, -1).trim();
+    else if (bold !== '' && next.trimStart().startsWith(':')) {
+      label = bold;
+      i++;
+      pairs.push({ label, rest: next.trimStart().slice(1) });
+      continue;
+    }
+    if (label !== undefined) pairs.push({ label, rest: '' });
+    else if (i === 0) return [];
+    else {
+      const last = pairs.at(-1);
+      if (last) last.rest += segment.text;
+    }
+  }
+  return pairs;
 }
 
 function clean(value: string): string {
@@ -54,28 +77,31 @@ export function extractFields(kind: EntryKind, lines: Line[]): ExtractedFields {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (!line) continue;
-    const found = labelOf(line);
-    if (!found) continue;
-    const key = found.label.toLocaleLowerCase('pt-BR');
-    const field = labels[key];
-    if (field === undefined) {
-      if (!TEXT_LABELS.has(key)) result.unknownLabels.push(found.label);
-      continue;
-    }
-    let value = found.rest;
+    const pairs = labelsOf(line);
+    const last = pairs.at(-1);
+    if (!last) continue;
+    // Só o último valor da linha pode continuar nas linhas de baixo.
     let previous = line;
     for (let j = i + 1; j < lines.length; j++) {
       const next = lines[j];
       if (!next || next.page !== previous.page || next.column !== previous.column) break;
-      if (previous.y - next.y > previous.size * 1.6 || labelOf(next) || next.segments[0]?.bold) break;
-      value += ' ' + next.segments.map((s) => s.text).join('');
+      if (previous.y - next.y > previous.size * 1.6 || next.segments[0]?.bold) break;
+      last.rest += ' ' + next.segments.map((s) => s.text).join('');
       previous = next;
       i = j;
     }
-    // Vale a primeira ocorrência; o texto pode repetir o rótulo mais adiante.
-    if (!(field in result.fields)) {
-      const cleaned = clean(value);
-      if (cleaned !== '') result.fields[field] = cleaned;
+    for (const { label, rest } of pairs) {
+      const key = label.toLocaleLowerCase('pt-BR');
+      const field = labels[key];
+      if (field === undefined) {
+        if (!TEXT_LABELS.has(key)) result.unknownLabels.push(label);
+        continue;
+      }
+      // Vale a primeira ocorrência; o texto pode repetir o rótulo mais adiante.
+      if (!(field in result.fields)) {
+        const cleaned = clean(rest);
+        if (cleaned !== '') result.fields[field] = cleaned;
+      }
     }
   }
   return result;

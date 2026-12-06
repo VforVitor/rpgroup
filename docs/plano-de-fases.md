@@ -77,11 +77,11 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 
 **Critérios de aceite:**
 
-- [ ] O script lê os limites das entradas pelos marcadores do PDF e extrai cada coluna separadamente.
-- [ ] Cada entrada é validada pelo schema do seu tipo; as inválidas vão para um relatório, não para o banco.
-- [ ] Rodar o script duas vezes não duplica nenhuma entrada.
-- [ ] Entradas cuja descrição menciona chakra aparecem num relatório de revisão manual.
-- [ ] Um conjunto de entradas conferidas à mão contra o livro serve de teste de regressão do script.
+- [x] O script lê os limites das entradas pelos marcadores do PDF e extrai cada coluna separadamente.
+- [x] Cada entrada é validada pelo schema do seu tipo; as inválidas vão para um relatório, não para o banco.
+- [x] Rodar o script duas vezes não duplica nenhuma entrada.
+- [x] Entradas cuja descrição menciona chakra aparecem num relatório de revisão manual.
+- [x] Um conjunto de entradas conferidas à mão contra o livro serve de teste de regressão do script.
 - [ ] Buscar por um nome (por exemplo, "Lâmina de Raios") devolve a entrada com o texto e a página do livro.
 - [ ] Buscar pelo nome personalizado de uma técnica de um personagem (por exemplo, "Kaminari Dama") devolve a definição do livro.
 - [ ] O custo de chakra é calculado pela regra geral, e as exceções guardam o valor próprio.

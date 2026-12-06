@@ -17,13 +17,9 @@ import { z } from 'zod';
 import { buildEntries } from './ingest/build.ts';
 import type { BuildReport } from './ingest/build.ts';
 import { readPdf } from './ingest/pdf.ts';
+import { LIVRO_BASICO, RULESET } from './ingest/livro-basico.ts';
 import { planUpsert } from './ingest/upsert.ts';
 
-const RULESET = 'Naruto Shinobi no Sho';
-const BOOK = 'Livro Básico';
-// O livro é em paisagem com duas colunas; a da direita começa em x = 436 nos marcadores.
-const SPLIT_X = 421;
-const MARGIN = 30;
 const BATCH = 200;
 
 const envSchema = z.object({
@@ -106,7 +102,7 @@ async function main() {
   const out = values.out ?? (await mkdtemp(join(tmpdir(), 'rpgroup-ingest-')));
 
   const { pages, outline } = await readPdf(new Uint8Array(await readFile(values.pdf)));
-  const report = buildEntries(pages, outline, { book: BOOK, splitX: SPLIT_X, margin: MARGIN });
+  const report = buildEntries(pages, outline, LIVRO_BASICO);
   const byKind = await writeReports(out, report);
   console.log(`Entradas válidas: ${String(report.entries.length)} ${JSON.stringify(byKind)}`);
   console.log(`Inválidas: ${String(report.invalid.length)}; com menção a chakra: ${String(report.chakraMentions.length)}; rótulos desconhecidos: ${String(report.unknownLabels.length)}`);
