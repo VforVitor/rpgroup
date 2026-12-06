@@ -73,7 +73,7 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 
 **Estudar:** busca textual do Postgres (`tsvector`, configuração `portuguese`, índice GIN); extração de texto de PDF; expressões regulares; upsert e idempotência.
 
-**Escopo:** módulo do Naruto Shinobi no Sho (schemas das entradas e regra de custo de chakra); script de ingestão do Livro Básico; busca direta no backend e na interface; tabelas de personagens e técnicas; conversão única das fichas existentes; validação da ficha por código.
+**Escopo:** módulo do Naruto Shinobi no Sho (schemas das entradas e regra de custo de chakra); script de ingestão do Livro Básico; busca direta no backend e na interface; criação de campanhas na interface, porque o RLS só mostra o livro de um sistema a quem participa de uma campanha dele; tabelas de personagens e técnicas; conversão única das fichas existentes; validação da ficha por código.
 
 **Critérios de aceite:**
 
@@ -82,6 +82,7 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 - [x] Rodar o script duas vezes não duplica nenhuma entrada.
 - [x] Entradas cuja descrição menciona chakra aparecem num relatório de revisão manual.
 - [x] Um conjunto de entradas conferidas à mão contra o livro serve de teste de regressão do script.
+- [x] Um usuário cria uma campanha pela interface e vira o mestre dela; a tela lista as campanhas dele com o papel em cada uma.
 - [ ] Buscar por um nome (por exemplo, "Lâmina de Raios") devolve a entrada com o texto e a página do livro.
 - [ ] Buscar pelo nome personalizado de uma técnica de um personagem (por exemplo, "Kaminari Dama") devolve a definição do livro.
 - [ ] O custo de chakra é calculado pela regra geral, e as exceções guardam o valor próprio.
