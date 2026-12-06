@@ -6,9 +6,9 @@
  * Com --dry-run, só escreve os relatórios. Sem ele, grava no Supabase de SUPABASE_URL com a
  * chave SUPABASE_SERVICE_ROLE_KEY: este é o único lugar do projeto que usa a service_role
  * (ADR-13). A chave vem só do ambiente e nunca aparece em logs nem em mensagens de erro.
- * O PDF fica fora do repositório; os relatórios também (padrão: pasta temporária do sistema).
+ * O PDF fica fora do repositório; os relatórios também (padrão: uma pasta nova na pasta temporária).
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -101,7 +101,9 @@ async function main() {
     options: { pdf: { type: 'string' }, out: { type: 'string' }, 'dry-run': { type: 'boolean', default: false } },
   });
   if (!values.pdf) throw new Error('Informe o PDF com --pdf <arquivo>.');
-  const out = values.out ?? join(tmpdir(), 'rpgroup-ingest');
+  // Sem --out, uma pasta nova e só do usuário a cada execução: um caminho fixo na pasta temporária
+  // poderia ser criado antes por outro usuário da máquina, e os relatórios têm texto do livro.
+  const out = values.out ?? (await mkdtemp(join(tmpdir(), 'rpgroup-ingest-')));
 
   const { pages, outline } = await readPdf(new Uint8Array(await readFile(values.pdf)));
   const report = buildEntries(pages, outline, { book: BOOK, splitX: SPLIT_X, margin: MARGIN });
