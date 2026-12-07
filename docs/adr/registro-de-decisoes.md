@@ -622,6 +622,23 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 
 **Custo aceito:** as entradas `seeText` não têm custo calculado; quem usa lê o texto. A lista revisada é mantida à mão, e um caminho que não existe mais no livro impede a gravação para não virar uma exceção esquecida.
 
+## Convites
+
+### ADR-50 — Entrada em campanha por código de convite
+
+**Status:** Aceita.
+
+**Decisão:** o mestre gera um código de convite para a campanha e manda para os jogadores; quem entra com o código vira jogador dela. O código tem 128 bits aleatórios e aparece uma vez só, quando é gerado; o banco guarda só o hash SHA-256 dele, em `campaign_invites`. Vale 7 dias, para quantas pessoas o mestre mandar, até ele revogar. Só o mestre da campanha gera (função `create_campaign_invite`, security invoker, pela política de insert), lê (sem o hash) e revoga. A entrada é a função `public.join_campaign(código)`, security definer como a `create_campaign` (ADR-43), com `search_path` vazio: ela só acrescenta quem chama, sempre como jogador, só devolve o id da campanha em que ele entrou, e não muda o papel de quem já é membro. Código errado, vencido ou revogado dão o mesmo erro.
+
+**Motivo:** a mesa tem mestre e jogadores em contas diferentes, e nada deixava o mestre trazer os jogadores para a campanha. Quem ainda não é membro não enxerga a campanha nem o convite pelo RLS, por isso a entrada precisa de uma função que ignore o RLS, presa a acrescentar só quem chama. Guardar só o hash faz uma leitura do banco não dar acesso a nenhuma campanha.
+
+**Alternativas descartadas:**
+
+- **O mestre adiciona o jogador pelo e-mail:** qualquer mestre descobriria se um e-mail tem conta no sistema, e o jogador precisaria se cadastrar antes de ser convidado.
+- **Um código por jogador, de uso único:** mais controle, mas mais trabalho para uma mesa de poucas pessoas que já combinam pelo grupo de mensagens. A revogação e os 7 dias limitam o estrago de um código vazado.
+
+**Custo aceito:** quem recebe o código encaminhado também entra enquanto ele vale. O mestre vê os membros da campanha e pode remover quem não devia estar lá.
+
 ## Adiado e em aberto
 
 O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`. O resto fica para depois, quando os evals mostrarem necessidade.
