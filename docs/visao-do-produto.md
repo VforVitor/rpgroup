@@ -35,7 +35,7 @@ As regras do sistema são de acesso igual para todos. O papel de uma pessoa é d
 
 **Depois da sessão**
 
-8. O mestre quer registrar o que aconteceu na sessão a partir das suas anotações, para manter um histórico confiável sem administrar cada detalhe à mão.
+8. O mestre quer registrar o que aconteceu na sessão a partir das anotações dele ou dos jogadores, para manter um histórico confiável sem administrar cada detalhe à mão.
 9. O mestre quer registrar a sua decisão sobre uma regra, para que ela valha nas próximas consultas da campanha.
 
 ## Requisitos não funcionais
@@ -61,7 +61,7 @@ O sistema é organizado em três camadas, e cada uma usa a ferramenta certa para
 
 **2. IA na entrada dos dados.**
 
-- As anotações de sessão do mestre viram eventos estruturados, um resumo da sessão e decisões de regra propostas. O mestre revisa e aprova antes do registro. O resumo é gerado uma vez, não a cada consulta.
+- As anotações de sessão, enviadas pelo mestre ou pelos jogadores, viram eventos estruturados e um resumo da sessão propostos. O mestre revisa e aprova antes do registro. As decisões de regra, raras na mesa, o mestre cadastra à mão. O resumo é gerado uma vez, não a cada consulta.
 - O livro do sistema vira entradas estruturadas por extração determinística (código). O LLM entra só como plano B, para as partes irregulares, sempre com validação por schema.
 
 **3. IA na consulta, só para perguntas abertas.**

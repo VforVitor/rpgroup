@@ -222,7 +222,7 @@ Siglas e termos técnicos estão em `docs/glossario.md`.
 
 ### ADR-22 — Eventos e resumo extraídos das anotações, com aprovação do mestre
 
-**Status:** Aceita
+**Status:** Aceita. Atualizada pelo ADR-53: as anotações podem vir de qualquer membro, e o mestre escolhe quais passam pela extração
 
 **Decisão:** o mestre escreve ou cola as anotações da sessão. O LLM extrai os eventos e gera um resumo da sessão. O mestre revisa e aprova antes de qualquer registro. A edição manual continua disponível.
 
@@ -346,7 +346,7 @@ Siglas e termos técnicos estão em `docs/glossario.md`.
 
 ### ADR-35 — Decisões do mestre por campanha, com precedência sobre o livro
 
-**Status:** Aceita, com detalhes pendentes do questionário do mestre
+**Status:** Aceita, com detalhes pendentes do questionário do mestre. Atualização (dezembro de 2026): as decisões são raras na mesa e são cadastradas à mão pelo mestre; a extração das anotações não propõe decisões (ADR-53)
 
 **Decisão:** as decisões do mestre sobre regras ficam em `campaign_rulings`, ligadas à campanha e, quando existir, à entrada do livro a que se referem. Dentro da campanha, a decisão prevalece sobre o texto do livro, e a resposta cita as duas fontes. Decisões nascem públicas e podem ser propostas pela extração das anotações, sempre com aprovação do mestre.
 
@@ -588,7 +588,7 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 
 ### ADR-47 — Personagens e técnicas só são criados e apagados antes das mudanças aprovadas
 
-**Status:** Aceita. Vale até a Fase 3, que traz as mudanças aprovadas (`character_changes`). Ampliada pelo ADR-49: o jogador também cria e apaga o próprio PC.
+**Status:** Aceita. Vale até a Fase 3. Ampliada pelo ADR-49 (o jogador também cria e apaga o próprio PC) e substituída na Fase 3 pelo ADR-54 (o jogador aplica as mudanças no próprio PC, com histórico).
 
 **Decisão:** na Fase 2, o mestre cria personagens e técnicas e apaga personagens; as técnicas saem junto com o personagem. Ninguém edita um personagem nem uma técnica, e ninguém apaga uma técnica sozinha. O jogador não escreve nada. Quando a Fase 3 trouxer as mudanças aprovadas, uma nova migração troca a criação direta de técnicas pelo fluxo de aprovação.
 
@@ -690,6 +690,32 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 - **Limites do plano gratuito não publicados.** As páginas oficiais mostram os limites do plano pago; resumos de terceiros falam em cerca de 1.000 pedidos e 200 mil tokens por dia, e um blog prevê limites menores. O código trata o erro 429 com uma mensagem clara e sem repetir a chamada sozinho.
 - **Dependência de um plano gratuito**, que pode mudar. A troca por configuração e a reserva na Cloudflare limitam o estrago.
 - **Dados nos Estados Unidos.** A Groq guarda os dados de uso em servidores nos EUA.
+
+## Como a mesa funciona
+
+### ADR-53 — Os jogadores enviam as anotações da sessão, e o mestre aprova o que vira oficial
+
+**Status:** Aceita. Substitui a parte do ADR-22 que diz que só o mestre escreve as anotações.
+
+**Decisão:** qualquer membro da campanha envia as anotações de uma sessão. A anotação enviada por um jogador fica visível só para ele e para o mestre. O **mestre** escolhe quais anotações passar pela extração (ADR-52); a chamada ao LLM roda com o JWT dele, e o resultado nasce como proposta, com os eventos ocultos (ADR-33). Nada vale antes da aprovação do mestre, como no ADR-22. A extração propõe eventos e resumo; decisões de regra não são extraídas (ADR-35, atualização).
+
+**Motivo:** na mesa, o mestre quase não faz anotações e lembra da sessão de cabeça; quem às vezes anota são os jogadores (respostas do questionário, dezembro de 2026). Com só o mestre escrevendo, a extração quase nunca seria usada. Deixar o mestre disparar a extração mantém a escrita de eventos e resumos só nas mãos dele, e uma chamada ao LLM só acontece quando ele quer.
+
+**Alternativa descartada:** a extração rodar sozinha quando o jogador envia. Exigiria dar ao jogador permissão de gravar propostas de eventos, e gastaria cota do plano gratuito com anotações que o mestre talvez nem use.
+
+**Custo aceito:** as anotações de vários jogadores podem contar a mesma sessão de jeitos diferentes, e o mestre concilia na aprovação. Um jogador pode escrever uma instrução escondida na anotação (prompt injection); a defesa continua sendo a aprovação do mestre, que vê de quem veio cada anotação.
+
+### ADR-54 — O jogador aplica as mudanças na ficha do próprio personagem
+
+**Status:** Aceita. Substitui, para os jogadores, a regra "a ficha só muda por mudança aprovada" (CLAUDE.md, matriz de permissões, seção 3.3 da arquitetura) e a regra provisória do ADR-47.
+
+**Decisão:** o jogador muda a ficha e as técnicas do próprio PC sem esperar o mestre: subir de nível, gastar os pontos ganhos na sessão, aprender uma técnica. Cada mudança é validada pelo módulo do sistema, e uma regra de criação quebrada bloqueia, como no ADR-51. A mudança e o registro no histórico acontecem na mesma transação: quem mudou, quando, em qual sessão, o motivo e o que mudou. O mestre vê o histórico de todos os personagens e muda qualquer um; para desfazer, aplica uma mudança de correção, que também fica no histórico. Os pontos que o mestre concede ao fim da sessão (de atributo, de perícia e de poder, normalmente em dois dos três tipos, na quantidade que ele decidir) entram como uma mudança com o motivo, e a validação passa a contar também os pontos de poder concedidos.
+
+**Motivo:** na mesa, quem mantém a ficha é o próprio jogador (respostas do questionário, dezembro de 2026). Uma fila de aprovação para cada ponto gasto seria abandonada. A validação por código pega os erros de regra, e o histórico deixa o mestre conferir quando quiser.
+
+**Alternativa descartada:** o jogador propõe e o mestre aprova cada mudança, como previa a matriz. Mais controle, mas um trabalho que o mestre da mesa não faz hoje.
+
+**Custo aceito:** o jogador registra os pontos concedidos pelo mestre, e o app não tem como saber se o mestre concedeu mesmo. O histórico, com o motivo de cada mudança, é o que permite ao mestre conferir. O que o LLM propõe continua precisando da aprovação do mestre (CLAUDE.md): esta decisão vale para mudanças feitas por uma pessoa, não pela extração.
 
 ## Adiado e em aberto
 

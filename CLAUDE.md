@@ -69,7 +69,7 @@ Assistente para mesas de RPG: consulta de regras, histórico das sessões e fich
 ## Domínio
 
 - O papel (mestre ou jogador) é por campanha, em `campaign_members`.
-- A ficha guarda só o estado atual do personagem e só muda por mudança aprovada.
+- A ficha guarda só o estado atual do personagem. O jogador aplica as mudanças do próprio personagem, validadas pelo módulo do sistema, e cada mudança fica no histórico (ADR-54).
 - A técnica do personagem (com nome personalizado) é separada da definição do livro.
 - Tudo o que é específico de um sistema de regras (schemas, cálculos, regras como o custo de chakra) fica no módulo do sistema, não no núcleo.
 

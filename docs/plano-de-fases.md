@@ -101,15 +101,15 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 
 ## Fase 3 — Sessões, extração e decisões do mestre
 
-**Objetivo:** o mestre registra a sessão a partir das anotações, e os jogadores chegam à próxima sabendo onde a história parou.
+**Objetivo:** a mesa registra cada sessão a partir das anotações de quem anotou, e os jogadores chegam à próxima sabendo onde a história parou.
 
-**Depende de:** o mestre aceitar escrever anotações em texto digital, e as respostas do questionário do mestre (`docs/questionario-mestre.md`).
+**Depende de:** alguém da mesa (mestre ou jogador) anotar as sessões em texto digital. Respostas do questionário em `docs/questionario-mestre.md`: o mestre quase não anota e lembra de cabeça; os jogadores às vezes anotam; as decisões de regra são raras; o jogador mantém a própria ficha; os pontos de fim de sessão variam e o mestre decide.
 
 **Estudar:** saída estruturada com a API do provedor de LLM; validação de saída de LLM com Zod; padrão seguro; prompt injection indireto.
 
-**Escopo:** documentos da campanha; extração de eventos, resumo e decisões de regra; fila de aprovação do mestre; mudanças de ficha com aprovação; decisões do mestre exibidas na busca direta.
+**Escopo:** anotações de sessão enviadas por qualquer membro (ADR-53); extração de eventos e resumo, disparada pelo mestre; fila de aprovação do mestre; mudanças de ficha aplicadas pelo jogador, com histórico (ADR-54); pontos de fim de sessão, incluindo os de poder; decisões do mestre cadastradas à mão e exibidas na busca direta.
 
-**Critérios de aceite** (rascunho; os detalhes das decisões do mestre dependem do questionário):
+**Critérios de aceite** (rascunho; ajustes conforme o resto do questionário):
 
 *Banco*
 
@@ -117,37 +117,39 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 
 *Anotações e extração*
 
-- [ ] O mestre cola as anotações de uma sessão, e elas ficam salvas como documento `gm_only` daquela sessão antes de qualquer chamada ao LLM.
-- [ ] A extração (ADR-52) propõe eventos com os participantes ligados aos personagens da campanha, um resumo da sessão e decisões de regra ligadas à entrada do livro quando houver. Toda saída passa pelo schema antes de ser gravada; uma saída inválida não grava nada.
+- [ ] Qualquer membro envia as anotações de uma sessão. A anotação de um jogador fica visível só para ele e para o mestre (ADR-53).
+- [ ] O mestre escolhe uma anotação e pede a extração (ADR-52), que roda com o JWT dele e propõe eventos, com os participantes ligados aos personagens da campanha, e um resumo da sessão. Toda saída passa pelo schema antes de ser gravada; uma saída inválida não grava nada.
 - [ ] Tudo o que a extração propõe nasce `proposed`, e os eventos nascem `gm_only` (ADR-33). Nenhuma proposta aparece para os jogadores antes da aprovação.
 - [ ] Um participante citado que não corresponde a nenhum personagem aparece para o mestre como sugestão de NPC e nunca é criado sozinho.
-- [ ] Anotações com instruções escondidas (prompt injection indireto) não mudam a visibilidade nem o status das propostas e não criam nada fora delas; testes com anotações hostis.
-- [ ] Se o provedor falhar (fora do ar ou no limite do plano gratuito), as anotações não se perdem e o mestre pode tentar de novo. O sistema não repete a chamada sozinho.
+- [ ] Anotações com instruções escondidas (prompt injection indireto) não mudam a visibilidade nem o status das propostas e não criam nada fora delas; testes com anotações hostis, inclusive enviadas por um jogador.
+- [ ] Se o provedor falhar (fora do ar ou no limite do plano gratuito), a anotação não se perde e o mestre pode tentar de novo. O sistema não repete a chamada sozinho.
 - [ ] Os logs registram ids, tokens e duração da chamada, nunca o conteúdo das anotações.
 
 *Fila de aprovação*
 
-- [ ] O mestre revisa cada proposta: edita, aprova ou descarta, e escolhe a visibilidade de cada evento.
+- [ ] O mestre revisa cada proposta: edita, aprova ou descarta, e escolhe a visibilidade de cada evento. Ele vê de quem veio cada anotação.
 - [ ] Os jogadores veem o resumo aprovado e os eventos aprovados e públicos de cada sessão, para chegar à próxima sabendo onde a história parou.
 
-*Mudanças de ficha*
+*Fichas*
 
-- [ ] Qualquer membro propõe uma mudança na ficha ou nas técnicas de um personagem; só o mestre decide. A aprovação valida o resultado pelo módulo do sistema e aplica a mudança na mesma transação. Isso substitui a regra provisória do ADR-47.
-- [ ] Cada personagem tem o histórico das mudanças aprovadas, com a sessão e o motivo.
+- [ ] O jogador aplica mudanças na ficha e nas técnicas do próprio personagem, sem esperar o mestre (ADR-54). O módulo do sistema valida, e uma regra de criação quebrada bloqueia (ADR-51). A mudança e o registro no histórico acontecem na mesma transação.
+- [ ] Os pontos de fim de sessão (de atributo, de perícia e de poder, na quantidade que o mestre decidir) ficam registrados com a sessão e o motivo, e a validação passa a contar os pontos de poder concedidos.
+- [ ] Cada personagem tem o histórico das mudanças: quem mudou, quando, em qual sessão, o motivo e o que mudou. O mestre vê o histórico de todos e desfaz com uma mudança de correção.
 
-*Decisões do mestre na busca*
+*Decisões do mestre*
 
-- [ ] Uma decisão aprovada ligada a uma entrada do livro aparece junto da entrada na busca direta, em destaque e com precedência sobre o texto do livro (ADR-35).
+- [ ] O mestre cadastra à mão uma decisão de regra, ligada à entrada do livro quando houver. Uma decisão ligada a uma entrada aparece junto dela na busca direta, em destaque e com precedência sobre o texto do livro (ADR-35).
 
 *Avaliação*
 
-- [ ] Um conjunto pequeno de anotações reais da mesa, rotuladas à mão, mede a extração (eventos, participantes e decisões). O resultado diz se o modelo do ADR-52 basta ou se a decisão precisa ser revista.
+- [ ] Um conjunto pequeno de anotações reais da mesa, rotuladas à mão, mede a extração (eventos, participantes e resumo). O resultado diz se o modelo do ADR-52 basta ou se a decisão precisa ser revista.
 
 **Entendimento:**
 
 - Explicar por que a fila de aprovação é a defesa contra prompt injection nas anotações, e por que o modelo não é uma fronteira de segurança.
 - Explicar por que eventos nascem ocultos e decisões nascem públicas.
 - Explicar por que a saída passa pelo Zod mesmo com a saída estruturada estrita do provedor.
+- Explicar por que as mudanças de ficha feitas pelo jogador valem sem aprovação, mas as propostas do LLM não.
 
 ---
 

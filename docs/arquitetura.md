@@ -179,7 +179,7 @@ PCs são os personagens dos jogadores; NPCs são os personagens controlados pelo
 
 **A definição do livro e a técnica do personagem são coisas separadas** (ADR-30). O livro define o efeito Canhão; o personagem conhece esse efeito com um nome próprio, por meio de um poder e num certo nível. Sem essa separação, uma pergunta pelo nome que o jogador deu à técnica não encontraria nada no livro.
 
-A ficha e as técnicas só mudam por meio de uma mudança aprovada. A aprovação atualiza o status da mudança e aplica o efeito **na mesma transação**, depois que o código valida o resultado contra as regras do sistema. As mudanças aprovadas formam o histórico de cada personagem (caso de uso 2).
+O jogador aplica as mudanças na ficha e nas técnicas do próprio personagem, sem esperar o mestre (ADR-54). O código valida o resultado contra as regras do sistema, e a mudança e o registro em `character_changes` acontecem **na mesma transação**. O mestre muda qualquer personagem e desfaz com uma mudança de correção. As mudanças registradas formam o histórico de cada personagem (caso de uso 2).
 
 As fichas existentes entram no sistema por uma **conversão única** para o schema do módulo, sem importador de PDF (ADR-31).
 
@@ -350,12 +350,12 @@ Esta matriz é a especificação das políticas de RLS e a base dos testes de pe
 | `sessions` | Todas da campanha | Todas da campanha | Mestre |
 | `session_summaries` | Só aprovados | Todos | Mestre |
 | `rule_entries`, `rule_chunks` | Do sistema de regras das suas campanhas | Idem | Só o script de ingestão |
-| `characters` | PCs e NPCs públicos | Todos | Mestre; ficha só por mudança aprovada. Na Fase 2, o mestre só cria e apaga (ADR-47), e o jogador cria e apaga o próprio PC (ADR-49) |
-| `character_techniques` | De PCs e NPCs públicos | Todas | Só por mudança aprovada. Na Fase 2, o mestre cria, e o jogador cria no próprio PC; saem com o personagem (ADR-47, ADR-49) |
-| `character_changes` | Aprovadas, e as propostas por ele | Todas | Qualquer membro propõe; só o mestre decide |
+| `characters` | PCs e NPCs públicos | Todos | Mestre; o jogador cria, muda e apaga o próprio PC (ADR-49, ADR-54). Cada mudança fica no histórico |
+| `character_techniques` | De PCs e NPCs públicos | Todas | Mestre; o jogador, no próprio PC (ADR-49, ADR-54). Cada mudança fica no histórico |
+| `character_changes` | As dos personagens que ele vê | Todas | Registradas junto com cada mudança: o jogador nas do próprio PC, o mestre em qualquer personagem (ADR-54) |
 | `session_events`, `event_participants` | Aprovados e públicos | Todos | Mestre |
 | `campaign_rulings` | Aprovadas e públicas | Todas | Mestre |
-| `campaign_documents`, `campaign_chunks` | Públicos | Todos | Mestre |
+| `campaign_documents`, `campaign_chunks` | Públicos e as anotações que ele enviou | Todos | Qualquer membro envia anotações de sessão; o mestre escreve todos (ADR-53) |
 | `conversations`, `messages` | Só as próprias | Só as próprias | O dono da conversa |
 
 Além desta matriz, os testes cobrem o isolamento entre campanhas: um membro da campanha A não lê nenhuma linha da campanha B.
@@ -381,28 +381,31 @@ O Livro de Hijutsus tem só 49 marcadores, que chegam até cada hijutsu mas não
 
 Este é o único fluxo que usa a `service_role`: não há usuário logado, e nenhum usuário pode gravar em `rule_entries` (ADR-13).
 
-### 5.2 Anotações de sessão → eventos, resumo e decisões
+### 5.2 Anotações de sessão → eventos e resumo
 
 ```mermaid
 sequenceDiagram
+  participant J as Membro
   participant M as Mestre
   participant BE as Backend
   participant LLM as Provedor de LLM
   participant DB as Supabase
-  M->>BE: envia as anotações da sessão
-  BE->>DB: salva como documento gm_only
-  BE->>LLM: extrai eventos, resumo e decisões de regra (saída estruturada)
+  J->>BE: envia as anotações da sessão
+  BE->>DB: salva como documento gm_only do autor
+  M->>BE: escolhe as anotações enviadas por um membro e pede a extração
+  BE->>DB: lê o documento (gm_only, visível ao autor e ao mestre)
+  BE->>LLM: extrai eventos e resumo (saída estruturada)
   LLM-->>BE: propostas
   BE->>BE: valida por schema e liga participantes a personagens
   BE->>DB: salva tudo como proposed
   M->>BE: revisa, edita e aprova
   BE->>DB: aprova e define a visibilidade
-  BE->>DB: gera os chunks do resumo e das decisões aprovadas
+  BE->>DB: gera os chunks do resumo aprovado
 ```
 
 Saída estruturada (structured output) é quando o modelo responde num formato definido por um schema, em vez de texto livre.
 
-Todo o fluxo roda com o JWT do mestre, que tem permissão de escrita na própria campanha. Nenhum passo precisa da `service_role`.
+Qualquer membro envia anotações, com o próprio JWT (ADR-53). A extração e a aprovação rodam com o JWT do mestre, que tem permissão de escrita na própria campanha. Nenhum passo precisa da `service_role`. As decisões de regra não são extraídas: o mestre as cadastra à mão (ADR-35).
 
 Participantes citados pelo nome que não correspondem a nenhum personagem existente aparecem para o mestre como sugestão de novo NPC; nunca são criados automaticamente.
 
