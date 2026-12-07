@@ -9,6 +9,8 @@ export type RuleEntry = {
   sourcePath: string;
   data: Record<string, unknown>;
   body: string;
+  /** Técnicas de personagens cujo nome personalizado bateu com a consulta (ADR-30). */
+  techniques: { customName: string; character: string }[];
 };
 
 /** Busca entradas do livro pelo nome ou pelo texto. Implementações reais consultam como o usuário (RLS). */
@@ -24,6 +26,7 @@ const rowSchema = z.object({
   source_path: z.string(),
   data: z.record(z.string(), z.unknown()),
   body: z.string(),
+  techniques: z.array(z.object({ customName: z.string(), character: z.string() })),
 });
 
 /**

@@ -30,6 +30,7 @@ const CANHAO: RuleEntry = {
   sourcePath: 'Poderes > Ninpou (Arte Ninja) > Canhão',
   data: { level: 1 },
   body: 'Texto inventado.',
+  techniques: [],
 };
 
 const NARUTO = { id: 'b0000000-0000-4000-8000-000000000001', name: 'Naruto Shinobi no Sho' };

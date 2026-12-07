@@ -16,6 +16,7 @@ const LAMINA: RuleEntry = {
   sourcePath: 'Poderes > Raiton > Efeitos de Nível 2 > Lâmina de Teste',
   data: { level: 2, prerequisite: 'Espírito 8', action: 'Movimento', duration: 'Sustentada', chakraCost: { fixed: 0 } },
   body: 'Primeira linha do texto.\nSegunda linha do texto.',
+  techniques: [],
 };
 const ACUIDADE: RuleEntry = {
   id: 'e0000000-0000-4000-8000-000000000002',
@@ -25,6 +26,7 @@ const ACUIDADE: RuleEntry = {
   sourcePath: 'Aptidões > Acuidade de Teste',
   data: { category: 'tecnica', meta: true },
   body: 'Texto da aptidão.',
+  techniques: [],
 };
 
 afterEach(() => {
@@ -83,6 +85,24 @@ describe('RuleSearch', () => {
     expect(within(second).getAllByRole('definition').map((d) => d.textContent)).toEqual(['Técnica', 'Sim']);
   });
 
+  it('mostra as técnicas de personagens que bateram com a consulta (ADR-30)', async () => {
+    stubFetch(200, {
+      results: [
+        { ...LAMINA, techniques: [{ customName: 'Kaminari Dama', character: 'Kenji' }, { customName: 'Kaminari Veloz', character: 'Hana' }] },
+        ACUIDADE,
+      ],
+    });
+    render(<RuleSearch apiUrl={API_URL} accessToken={TOKEN} />);
+    search('kaminari');
+
+    const [first, second] = await screen.findAllByRole('listitem');
+    if (!first || !second) throw new Error('faltam resultados');
+    expect(within(first).getByText(/^Técnica de personagem:/).textContent).toBe(
+      'Técnica de personagem: Kaminari Dama (Kenji), Kaminari Veloz (Hana)',
+    );
+    expect(within(second).queryByText(/Técnica de personagem/)).toBeNull();
+  });
+
   it('não busca com a consulta vazia', () => {
     const fetchFn = stubFetch(200, { results: [] });
     render(<RuleSearch apiUrl={API_URL} accessToken={TOKEN} />);
@@ -127,7 +147,7 @@ describe('RuleSearch', () => {
   it('mostra o conteúdo do livro só como texto: nada vira HTML nem carrega recurso externo', async () => {
     const hostile = '<img src="https://evil.test/x.png" onerror="alert(1)"><script>alert(2)</script>';
     stubFetch(200, {
-      results: [{ ...LAMINA, name: hostile, body: `${hostile}\n<a href="https://evil.test">link</a>`, data: { action: hostile } }],
+      results: [{ ...LAMINA, name: hostile, body: `${hostile}\n<a href="https://evil.test">link</a>`, data: { action: hostile }, techniques: [{ customName: hostile, character: hostile }] }],
     });
     const { container } = render(<RuleSearch apiUrl={API_URL} accessToken={TOKEN} />);
     search('lâmina');
