@@ -162,7 +162,7 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 3. Medir recuperação, escolha de ferramenta, fidelidade e uso das decisões do mestre.
 4. Colocar um subconjunto dos evals no CI.
 
-**Decisão a tomar no início:** provedor de LLM e de embeddings (com bom desempenho em português).
+**Decisão a tomar no início:** provedor de embeddings (com bom desempenho em português). O de LLM já foi decidido na Fase 3 (ADR-52).
 
 **Critérios de aceite:** a detalhar no início da fase.
 

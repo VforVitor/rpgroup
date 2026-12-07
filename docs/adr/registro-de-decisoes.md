@@ -653,6 +653,44 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 
 **Custo aceito:** a validação da ficha depende de a API ser o único caminho de escrita. Quem escrevesse direto no banco com o próprio JWT poderia gravar uma ficha que o módulo recusaria; o RLS continua impedindo que ele escreva onde não pode.
 
+## LLM
+
+### ADR-52 — Provedor de LLM: Groq, no plano gratuito, com retenção zero e troca por configuração
+
+**Status:** Aceita. Vale para a extração das anotações da Fase 3. O provedor de embeddings continua em aberto, para a Fase 4.
+
+**Decisão:** as chamadas de LLM vão para a **Groq**, no plano gratuito, com o modelo **`openai/gpt-oss-120b`**:
+
+- **Retenção zero ligada** nas configurações de dados da conta. Sem ela, a Groq guarda entradas e saídas por até 30 dias, só para investigar erros e abuso; com ela, não guarda nada.
+- **Saída estruturada estrita** (`strict: true`): a resposta segue o JSON schema por construção. Mesmo assim, toda saída passa pela validação com Zod antes de ser usada ou gravada (CLAUDE.md).
+- **Um modelo de produção**, nunca de preview. A Groq diz que os modelos de preview podem ser retirados sem aviso.
+- **Sem SDK.** A Groq usa a API no formato da OpenAI, e um cliente pequeno com `fetch` basta. Endereço, modelo e chave vêm da configuração do backend; a chave fica só no Render, nunca no frontend nem no repositório.
+- **Reserva: Cloudflare Workers AI**, que roda o mesmo `gpt-oss-120b` no plano gratuito, sem cartão. Antes de usar a reserva, é preciso conferir nos termos da própria Cloudflare que ela não treina com o conteúdo enviado. Trocar de provedor é mudar a configuração, não o código.
+
+**Motivo:**
+
+- **Orçamento zero.** O projeto não pode pagar por serviços. A Fase 3 faz uma chamada por sessão registrada (ADR-22), um volume que o plano gratuito cobre com folga.
+- **Material reservado ao mestre.** As anotações trazem segredos da campanha. O contrato da Groq (Services Agreement, seção 4.2, versão de 22 de junho de 2026) diz que ela não pode usar entradas nem saídas para treinar modelos sem permissão do cliente, e a retenção zero está disponível para todos os clientes.
+- **Saída validável.** A saída estrita reduz as respostas fora do formato, e o Zod continua sendo a fronteira.
+
+**Alternativas descartadas** (pesquisa de dezembro de 2026):
+
+- **Gemini (Google), plano gratuito:** usa as entradas e saídas para melhorar os produtos, com possível leitura humana. Inaceitável para material do mestre.
+- **Mistral, plano gratuito:** treina com os dados por padrão, com opção de desligar. Fica como alternativa se a Groq e a Cloudflare falharem, com a opção desligada.
+- **OpenRouter, modelos gratuitos:** 50 pedidos por dia, e alguns hosts gratuitos treinam com os prompts.
+- **SambaNova:** 20 pedidos por dia, retenção não declarada e exigência de cartão incerta.
+- **Scaleway:** boa privacidade (Europa), mas o milhão de tokens gratuitos é único e pede um meio de pagamento.
+- **Cerebras, NVIDIA, Hugging Face, GitHub Models:** só crédito de teste com cartão, uso gratuito só para testes, créditos gratuitos extintos ou serviço para protótipos.
+- **Anthropic e OpenAI:** sem plano gratuito de API.
+- **Modelo local (Ollama):** de graça e privado, mas o backend no Render não alcança a máquina de ninguém.
+
+**Custo aceito:**
+
+- **Qualidade em português não medida.** O cartão do modelo dá 85,3 em português no MMMLU (raciocínio alto), perto do o4-mini, mas não há medida em português do Brasil nem para esta tarefa. Por isso a Fase 3 inclui um conjunto pequeno de avaliação, rotulado à mão a partir de anotações reais da mesa. Se a qualidade não bastar, revisamos esta decisão.
+- **Limites do plano gratuito não publicados.** As páginas oficiais mostram os limites do plano pago; resumos de terceiros falam em cerca de 1.000 pedidos e 200 mil tokens por dia, e um blog prevê limites menores. O código trata o erro 429 com uma mensagem clara e sem repetir a chamada sozinho.
+- **Dependência de um plano gratuito**, que pode mudar. A troca por configuração e a reserva na Cloudflare limitam o estrago.
+- **Dados nos Estados Unidos.** A Groq guarda os dados de uso em servidores nos EUA.
+
 ## Adiado e em aberto
 
 O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`. O resto fica para depois, quando os evals mostrarem necessidade.
