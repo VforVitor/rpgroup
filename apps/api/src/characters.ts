@@ -118,3 +118,145 @@ export function supabaseDeleteCharacter(supabaseUrl: string, publishableKey: str
     return z.array(z.object({ id: z.uuid() })).parse(rows).length > 0;
   };
 }
+
+export type CharacterDetails = {
+  id: string;
+  name: string;
+  kind: 'pc' | 'npc';
+  visibility: 'public' | 'gm_only';
+  ownedByMe: boolean;
+  sheet: unknown;
+  techniques: { id: string; entryId: string; name: string; customName: string | null; powerLevel: number | null }[];
+};
+
+export type CharacterChange = {
+  id: string;
+  changedAt: string;
+  changedBy: string | null;
+  sessionNumber: number | null;
+  reason: string;
+  change: Record<string, unknown>;
+};
+
+export type NewChange = {
+  sessionId: string | null;
+  reason: string;
+  sheet: unknown;
+  addTechniques: TechniqueInput[];
+  removeTechniqueIds: string[];
+};
+
+/** A ficha e as técnicas de um personagem que o usuário vê, ou null (RLS). */
+export type GetCharacter = (user: User, campaignId: string, characterId: string) => Promise<CharacterDetails | null>;
+/** Aplica uma mudança e grava o histórico numa transação (ADR-54). */
+export type ApplyChange = (
+  user: User,
+  characterId: string,
+  input: NewChange,
+) => Promise<{ id: string } | { error: 'not_found' | 'invalid_change' | 'invalid_session' }>;
+/** O histórico do personagem, do mais recente para o mais antigo. */
+export type ListChanges = (user: User, campaignId: string, characterId: string) => Promise<CharacterChange[]>;
+
+const FOREIGN_KEY_VIOLATION = '23503';
+
+const detailsRow = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  kind: z.enum(['pc', 'npc']),
+  visibility: z.enum(['public', 'gm_only']),
+  owner_user_id: z.uuid().nullable(),
+  sheet: z.unknown(),
+  techniques: z.array(
+    z.object({
+      id: z.uuid(),
+      entry_id: z.uuid(),
+      custom_name: z.string().nullable(),
+      power_level: z.int().nullable(),
+      entry: z.object({ name: z.string() }),
+    }),
+  ),
+});
+
+export function supabaseGetCharacter(supabaseUrl: string, publishableKey: string): GetCharacter {
+  return async ({ id: userId, accessToken }, campaignId, characterId) => {
+    const response = await clientAs(supabaseUrl, publishableKey, accessToken)
+      .from('characters')
+      .select('id, name, kind, visibility, owner_user_id, sheet, techniques:character_techniques (id, entry_id, custom_name, power_level, entry:rule_entries (name))')
+      .eq('id', characterId)
+      .eq('campaign_id', campaignId)
+      .maybeSingle();
+    if (response.error) throw new Error(`Falha ao ler o personagem: ${response.error.code}`);
+    const raw: unknown = response.data;
+    if (raw === null) return null;
+    const row = detailsRow.parse(raw);
+    return {
+      id: row.id,
+      name: row.name,
+      kind: row.kind,
+      visibility: row.visibility,
+      ownedByMe: row.owner_user_id === userId,
+      sheet: row.sheet ?? null,
+      techniques: row.techniques.map((t) => ({
+        id: t.id,
+        entryId: t.entry_id,
+        name: t.entry.name,
+        customName: t.custom_name,
+        powerLevel: t.power_level,
+      })),
+    };
+  };
+}
+
+export function supabaseApplyChange(supabaseUrl: string, publishableKey: string): ApplyChange {
+  return async ({ accessToken }, characterId, input) => {
+    const response = await clientAs(supabaseUrl, publishableKey, accessToken).rpc('apply_character_change', {
+      p_character_id: characterId,
+      p_session_id: input.sessionId,
+      p_reason: input.reason,
+      p_sheet: input.sheet,
+      p_add_techniques: input.addTechniques,
+      p_remove_technique_ids: input.removeTechniqueIds,
+    });
+    // A função dá o mesmo erro para quem não pode e para o personagem que não existe.
+    if (response.error?.code === INSUFFICIENT_PRIVILEGE) return { error: 'not_found' };
+    if (response.error?.code === INVALID_PARAMETER) return { error: 'invalid_change' };
+    if (response.error?.code === FOREIGN_KEY_VIOLATION) return { error: 'invalid_session' };
+    if (response.error) throw new Error(`Falha ao aplicar a mudança: ${response.error.code}`);
+    const id: unknown = response.data;
+    return { id: z.uuid().parse(id) };
+  };
+}
+
+const changeRow = z.object({
+  id: z.uuid(),
+  changed_at: z.string(),
+  reason: z.string(),
+  change: z.record(z.string(), z.unknown()),
+  changer: z.object({ display_name: z.string() }).nullable(),
+  session: z.object({ number: z.int() }).nullable(),
+});
+
+export function supabaseListChanges(supabaseUrl: string, publishableKey: string): ListChanges {
+  return async ({ accessToken }, campaignId, characterId) => {
+    const response = await clientAs(supabaseUrl, publishableKey, accessToken)
+      .from('character_changes')
+      .select('id, changed_at, reason, change, changer:profiles!character_changes_changed_by_fkey (display_name), session:sessions (number)')
+      .eq('character_id', characterId)
+      .eq('campaign_id', campaignId)
+      .order('changed_at', { ascending: false });
+    if (response.error) throw new Error(`Falha ao ler o histórico: ${response.error.code}`);
+    const rows: unknown = response.data;
+    return z
+      .array(changeRow)
+      .parse(rows)
+      .map((r) => ({
+        id: r.id,
+        changedAt: r.changed_at,
+        // O perfil de quem mudou pode não estar visível (RLS de profiles); a tela mostra "alguém".
+        changedBy: r.changer?.display_name ?? null,
+        sessionNumber: r.session?.number ?? null,
+        reason: r.reason,
+        change: r.change,
+      }));
+  };
+}

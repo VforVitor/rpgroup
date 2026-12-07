@@ -66,25 +66,28 @@ const SKILL_RULES = {
 type Skill = keyof typeof SKILL_RULES;
 const SKILLS = Object.keys(SKILL_RULES) as Skill[];
 
-/** Tabela de Evolução (p. 31): pontos de atributo e de perícia e o atributo mínimo, por NC. */
-const EVOLUTION: Record<number, { attributes: number; skills: number; minAttribute: number }> = {
-  4: { attributes: 12, skills: 8, minAttribute: 0 },
-  5: { attributes: 18, skills: 12, minAttribute: 1 },
-  6: { attributes: 24, skills: 16, minAttribute: 1 },
-  7: { attributes: 30, skills: 20, minAttribute: 2 },
-  8: { attributes: 36, skills: 24, minAttribute: 2 },
-  9: { attributes: 42, skills: 28, minAttribute: 3 },
-  10: { attributes: 48, skills: 32, minAttribute: 3 },
-  11: { attributes: 54, skills: 36, minAttribute: 4 },
-  12: { attributes: 60, skills: 40, minAttribute: 4 },
-  13: { attributes: 66, skills: 44, minAttribute: 5 },
-  14: { attributes: 72, skills: 48, minAttribute: 5 },
-  15: { attributes: 78, skills: 52, minAttribute: 6 },
-  16: { attributes: 84, skills: 56, minAttribute: 6 },
-  17: { attributes: 90, skills: 60, minAttribute: 7 },
-  18: { attributes: 96, skills: 64, minAttribute: 7 },
-  19: { attributes: 102, skills: 68, minAttribute: 8 },
-  20: { attributes: 108, skills: 72, minAttribute: 8 },
+/**
+ * Tabela de Evolução (p. 31): pontos de atributo, de perícia e de poder e o atributo mínimo, por NC.
+ * O NC 20 (Kage) tem pontos de poder a mais.
+ */
+const EVOLUTION: Record<number, { attributes: number; skills: number; powers: number; minAttribute: number }> = {
+  4: { attributes: 12, skills: 8, powers: 4, minAttribute: 0 },
+  5: { attributes: 18, skills: 12, powers: 6, minAttribute: 1 },
+  6: { attributes: 24, skills: 16, powers: 8, minAttribute: 1 },
+  7: { attributes: 30, skills: 20, powers: 10, minAttribute: 2 },
+  8: { attributes: 36, skills: 24, powers: 12, minAttribute: 2 },
+  9: { attributes: 42, skills: 28, powers: 14, minAttribute: 3 },
+  10: { attributes: 48, skills: 32, powers: 16, minAttribute: 3 },
+  11: { attributes: 54, skills: 36, powers: 18, minAttribute: 4 },
+  12: { attributes: 60, skills: 40, powers: 20, minAttribute: 4 },
+  13: { attributes: 66, skills: 44, powers: 22, minAttribute: 5 },
+  14: { attributes: 72, skills: 48, powers: 24, minAttribute: 5 },
+  15: { attributes: 78, skills: 52, powers: 26, minAttribute: 6 },
+  16: { attributes: 84, skills: 56, powers: 28, minAttribute: 6 },
+  17: { attributes: 90, skills: 60, powers: 30, minAttribute: 7 },
+  18: { attributes: 96, skills: 64, powers: 32, minAttribute: 7 },
+  19: { attributes: 102, skills: 68, powers: 34, minAttribute: 8 },
+  20: { attributes: 108, skills: 72, powers: 40, minAttribute: 8 },
 };
 
 const score = z.int().min(0).max(99);
@@ -119,6 +122,8 @@ export const sheetSchema = z.strictObject({
     .strictObject({
       attributes: z.int().min(0).max(99).default(0),
       skills: z.int().min(0).max(99).default(0),
+      /** Pontos de poder concedidos. O gasto deles ainda não é conferido: o custo de poderes e aptidões varia. */
+      powers: z.int().min(0).max(99).default(0),
       reason: z.string().trim().min(1).max(500),
     })
     .optional(),
@@ -140,6 +145,8 @@ export type Computed = {
   points: {
     attributes: { spent: number; available: number; granted: number };
     skills: { spent: number; available: number; granted: number };
+    /** Sem "spent": o gasto dos pontos de poder ainda não é calculado. */
+    powers: { available: number; granted: number };
   };
 };
 
@@ -217,7 +224,11 @@ export function computeSheet(sheet: Sheet): { computed: Computed; notes: Partial
   const evolution = EVOLUTION[nc];
   if (!evolution) throw new RangeError(`Nível de campanha fora da tabela: ${String(nc)}`);
   // Os pontos concedidos pelo mestre somam ao que a tabela dá.
-  const granted = { attributes: sheet.grantedPoints?.attributes ?? 0, skills: sheet.grantedPoints?.skills ?? 0 };
+  const granted = {
+    attributes: sheet.grantedPoints?.attributes ?? 0,
+    skills: sheet.grantedPoints?.skills ?? 0,
+    powers: sheet.grantedPoints?.powers ?? 0,
+  };
   const points = {
     attributes: {
       spent: ATTRIBUTES.reduce((sum, a) => sum + attr[a], 0),
@@ -229,6 +240,7 @@ export function computeSheet(sheet: Sheet): { computed: Computed; notes: Partial
       available: evolution.skills + granted.skills,
       granted: granted.skills,
     },
+    powers: { available: evolution.powers + granted.powers, granted: granted.powers },
   };
 
   return { computed: { vitality, chakra, combat, skills, initiative, points }, notes };

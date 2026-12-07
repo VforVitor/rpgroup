@@ -72,7 +72,11 @@ describe('validateSheet: o exemplo do livro', () => {
     expect(computed.combat).toEqual({ cc: 3, ccAcuidade: 7, cd: 8, esq: 8, lm: 1 });
     expect(computed.skills).toEqual(SASUKE.written.skills);
     expect(computed.initiative).toBe(5);
-    expect(computed.points).toEqual({ attributes: { spent: 12, available: 12, granted: 0 }, skills: { spent: 8, available: 8, granted: 0 } });
+    expect(computed.points).toEqual({
+      attributes: { spent: 12, available: 12, granted: 0 },
+      skills: { spent: 8, available: 8, granted: 0 },
+      powers: { available: 4, granted: 0 },
+    });
   });
 });
 
@@ -157,7 +161,7 @@ describe('validateSheet: regras de criação', () => {
   it('pontos concedidos pelo mestre somam ao disponível, e a mensagem diz de onde vêm', () => {
     const extra = { ...SASUKE_INPUTS, attributes: { ...SASUKE.attributes, agility: 4, perception: 1 } };
     expect(rules(extra)).toEqual(['points.attributes']);
-    const granted = { ...extra, grantedPoints: { attributes: 2, skills: 0, reason: 'mestre, depois da sessão 1' } };
+    const granted = { ...extra, grantedPoints: { attributes: 2, skills: 0, powers: 0, reason: 'mestre, depois da sessão 1' } };
     expect(report(granted)).toMatchObject({
       violations: [],
       computed: { points: { attributes: { spent: 14, available: 14, granted: 2 } } },
@@ -167,8 +171,20 @@ describe('validateSheet: regras de criação', () => {
     expect(report(tooMuch).violations).toEqual([
       { rule: 'points.attributes', message: '15 pontos gastos em atributos; o NC 4 dá 12, mais 2 do mestre.' },
     ]);
-    const skills = { ...SASUKE_INPUTS, skills: { ...SASUKE.skills, art: 1 }, grantedPoints: { attributes: 0, skills: 1, reason: 'treino' } };
+    const skills = { ...SASUKE_INPUTS, skills: { ...SASUKE.skills, art: 1 }, grantedPoints: { attributes: 0, skills: 1, powers: 0, reason: 'treino' } };
     expect(rules(skills)).toEqual([]);
+  });
+
+  it('pontos de poder: os da Tabela de Evolução mais os concedidos pelo mestre (p. 31)', () => {
+    expect(report(SASUKE_INPUTS).computed.points.powers).toEqual({ available: 4, granted: 0 });
+    const nc20 = {
+      ...SASUKE_INPUTS,
+      campaignLevel: 20,
+      attributes: { strength: 15, dexterity: 16, agility: 16, perception: 15, intelligence: 15, vigor: 15, spirit: 16 },
+    };
+    expect(report(nc20).computed.points.powers).toEqual({ available: 40, granted: 0 });
+    const granted = { ...SASUKE_INPUTS, grantedPoints: { attributes: 0, skills: 0, powers: 2, reason: 'sessão 3' } };
+    expect(report(granted).computed.points.powers).toEqual({ available: 6, granted: 2 });
   });
 
   it('atributo acima do NC ou abaixo do mínimo da tabela', () => {
@@ -228,6 +244,7 @@ describe('validateSheet: formato', () => {
     ['lista em vez de ficha', [SASUKE]],
     ['pontos concedidos sem motivo', { ...SASUKE, grantedPoints: { attributes: 2 } }],
     ['pontos concedidos negativos', { ...SASUKE, grantedPoints: { attributes: -2, reason: 'x' } }],
+    ['pontos de poder negativos', { ...SASUKE, grantedPoints: { powers: -1, reason: 'x' } }],
   ])('recusa: %s', (_case, input) => {
     const result = validateSheet(input);
     expect(result.ok).toBe(false);

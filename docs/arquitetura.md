@@ -160,16 +160,14 @@ create table character_changes (
   character_id uuid not null,
   campaign_id  uuid not null,
   session_id   uuid,
-  change       jsonb not null,   -- o que muda na ficha ou nas técnicas, validado por schema
-  reason       text,             -- ex.: "subiu para o nível 5"
-  status       review_status not null default 'proposed',
-  proposed_by  uuid not null references profiles(id),
-  decided_by   uuid references profiles(id),
-  decided_at   timestamptz,
+  changed_by   uuid not null references profiles(id),
+  changed_at   timestamptz not null default now(),
+  reason       text not null,    -- ex.: "pontos da sessão 3"
+  change       jsonb not null,   -- ficha antes e depois, técnicas que entraram e saíram
   foreign key (character_id, campaign_id)
     references characters(id, campaign_id) on delete cascade,
   foreign key (session_id, campaign_id)
-    references sessions(id, campaign_id)
+    references sessions(id, campaign_id) on delete set null (session_id)
 );
 ```
 
@@ -179,7 +177,7 @@ PCs são os personagens dos jogadores; NPCs são os personagens controlados pelo
 
 **A definição do livro e a técnica do personagem são coisas separadas** (ADR-30). O livro define o efeito Canhão; o personagem conhece esse efeito com um nome próprio, por meio de um poder e num certo nível. Sem essa separação, uma pergunta pelo nome que o jogador deu à técnica não encontraria nada no livro.
 
-O jogador aplica as mudanças na ficha e nas técnicas do próprio personagem, sem esperar o mestre (ADR-54). O código valida o resultado contra as regras do sistema, e a mudança e o registro em `character_changes` acontecem **na mesma transação**. O mestre muda qualquer personagem e desfaz com uma mudança de correção. As mudanças registradas formam o histórico de cada personagem (caso de uso 2).
+O jogador aplica as mudanças na ficha e nas técnicas do próprio personagem, sem esperar o mestre (ADR-54). O código valida o resultado contra as regras do sistema, e a mudança e o registro em `character_changes` acontecem **na mesma transação**, pela função `apply_character_change`. Depois da criação, ela é o único caminho para mudar a ficha ou tirar uma técnica: ninguém tem update em `characters` nem delete em `character_techniques`, então o histórico não fica para trás. O mestre muda qualquer personagem e desfaz com uma mudança de correção. As mudanças registradas formam o histórico de cada personagem (caso de uso 2).
 
 As fichas existentes entram no sistema por uma **conversão única** para o schema do módulo, sem importador de PDF (ADR-31).
 

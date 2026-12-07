@@ -4,7 +4,18 @@ import { createApp, type AppDeps } from '../src/app.ts';
 import type { Campaign, CreateCampaign, ListCampaigns, ListRulesets } from '../src/campaigns.ts';
 import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from '../src/invites.ts';
 import type { CreateSession, DeleteSession, ListSessions, Session } from '../src/sessions.ts';
-import type { CharacterSummary, CreateCharacter, DeleteCharacter, GetCampaignRuleset, ListCharacters } from '../src/characters.ts';
+import type {
+  ApplyChange,
+  CharacterChange,
+  CharacterDetails,
+  CharacterSummary,
+  CreateCharacter,
+  DeleteCharacter,
+  GetCampaignRuleset,
+  GetCharacter,
+  ListChanges,
+  ListCharacters,
+} from '../src/characters.ts';
 import { createOriginMatcher } from '../src/origins.ts';
 import type { GetOwnProfile } from '../src/profiles.ts';
 import type { RuleEntry, SearchRules } from '../src/rules.ts';
@@ -54,6 +65,14 @@ const SHEET = {
   aptitudes: ['Reflexos'],
   written: { esq: 7 },
 };
+const DETAILS: CharacterDetails = {
+  id: 'd0000000-0000-4000-8000-000000000001', name: 'Kenji', kind: 'pc', visibility: 'public', ownedByMe: true, sheet: SHEET,
+  techniques: [{ id: 'd1000000-0000-4000-8000-000000000001', entryId: 'e0000000-0000-4000-8000-000000000002', name: 'Canhão', customName: 'Kaminari Dama', powerLevel: 1 }],
+};
+const CHANGE: CharacterChange = {
+  id: 'd3000000-0000-4000-8000-000000000001', changedAt: '2026-12-07T10:00:00+00:00', changedBy: 'Carla', sessionNumber: 2,
+  reason: 'Pontos da sessão 2', change: { sheetBefore: null, sheetAfter: null, techniquesAdded: [], techniquesRemoved: [] },
+};
 const SUMMARY: CharacterSummary = {
   id: CHARACTER_ID, name: 'Kenji', kind: 'pc', visibility: 'public', ownedByMe: true,
   techniques: [{ name: 'Canhão', customName: 'Kaminari Dama', powerLevel: 1 }],
@@ -76,6 +95,9 @@ type Overrides = {
   createCharacter?: CreateCharacter;
   listCharacters?: ListCharacters;
   deleteCharacter?: DeleteCharacter;
+  getCharacter?: GetCharacter;
+  applyChange?: ApplyChange;
+  listChanges?: ListChanges;
   isAllowedOrigin?: AppDeps['isAllowedOrigin'];
 };
 
@@ -96,6 +118,9 @@ function setup(overrides: Overrides = {}) {
   const createCharacter = vi.fn(overrides.createCharacter ?? (() => Promise.resolve({ id: CHARACTER_ID })));
   const listCharacters = vi.fn(overrides.listCharacters ?? (() => Promise.resolve([SUMMARY])));
   const deleteCharacter = vi.fn(overrides.deleteCharacter ?? (() => Promise.resolve(true)));
+  const getCharacter = vi.fn(overrides.getCharacter ?? (() => Promise.resolve(DETAILS)));
+  const applyChange = vi.fn(overrides.applyChange ?? (() => Promise.resolve({ id: CHANGE.id })));
+  const listChanges = vi.fn(overrides.listChanges ?? (() => Promise.resolve([CHANGE])));
   const app = createApp({
     keys: () => Promise.resolve([publicJwk]),
     issuer: ISSUER,
@@ -112,6 +137,9 @@ function setup(overrides: Overrides = {}) {
     createCharacter,
     listCharacters,
     deleteCharacter,
+    getCharacter,
+    applyChange,
+    listChanges,
     listSessions,
     createSession,
     deleteSession,
@@ -128,7 +156,7 @@ function setup(overrides: Overrides = {}) {
     });
   const del = (path: string, token?: string) =>
     app.request(path, { method: 'DELETE', headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  return { app, get, post, del, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign, createInvite, listInvites, revokeInvite, joinCampaign, getCampaignRuleset, createCharacter, listCharacters, deleteCharacter, listSessions, createSession, deleteSession };
+  return { app, get, post, del, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign, createInvite, listInvites, revokeInvite, joinCampaign, getCampaignRuleset, createCharacter, listCharacters, deleteCharacter, listSessions, createSession, deleteSession, getCharacter, applyChange, listChanges };
 }
 
 describe('GET /health', () => {
@@ -585,6 +613,97 @@ describe('personagens', () => {
     expect(getCampaignRuleset).not.toHaveBeenCalled();
     expect(listCharacters).not.toHaveBeenCalled();
     expect(deleteCharacter).not.toHaveBeenCalled();
+  });
+});
+
+describe('mudanças de personagem (ADR-54)', () => {
+  const base = `/campaigns/${CAMPAIGN.id}/characters/${DETAILS.id}`;
+  const SESSION_ID = 'f1000000-0000-4000-8000-000000000001';
+
+  it('mostra a ficha e as técnicas do personagem, e o histórico', async () => {
+    const { get, getCharacter, listChanges } = setup();
+    const token = await makeToken(privateJwk);
+    expect(await (await get(base, token)).json()).toEqual({ character: DETAILS });
+    expect(getCharacter).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id, DETAILS.id);
+    expect(await (await get(`${base}/changes`, token)).json()).toEqual({ changes: [CHANGE] });
+    expect(listChanges).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id, DETAILS.id);
+    const hidden = setup({ getCharacter: () => Promise.resolve(null) });
+    expect((await hidden.get(base, token)).status).toBe(404);
+  });
+
+  it('aplica a mudança com a ficha validada e sem os totais escritos, as técnicas e a sessão', async () => {
+    const { post, applyChange } = setup();
+    const token = await makeToken(privateJwk);
+    const body = {
+      sessionId: SESSION_ID,
+      reason: '  Pontos da sessão 2 ',
+      sheet: SHEET,
+      addTechniques: [{ entryId: ENTRY_ID, customName: ' Raijin ', powerLevel: 2 }],
+      removeTechniqueIds: [DETAILS.techniques[0]?.id],
+    };
+    const res = await post(`${base}/changes`, JSON.stringify(body), token);
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: CHANGE.id });
+    const stored = { campaignLevel: SHEET.campaignLevel, attributes: SHEET.attributes, combatBases: SHEET.combatBases, skills: SHEET.skills, aptitudes: SHEET.aptitudes };
+    expect(applyChange).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, DETAILS.id, {
+      sessionId: SESSION_ID,
+      reason: 'Pontos da sessão 2',
+      sheet: stored,
+      addTechniques: [{ entryId: ENTRY_ID, customName: 'Raijin', powerLevel: 2 }],
+      removeTechniqueIds: [DETAILS.techniques[0]?.id],
+    });
+  });
+
+  it('só técnicas, sem ficha nem sessão', async () => {
+    const { post, applyChange } = setup();
+    await post(`${base}/changes`, JSON.stringify({ reason: 'Aprendeu Raio', addTechniques: [{ entryId: ENTRY_ID }] }), await makeToken(privateJwk));
+    expect(applyChange.mock.calls[0]?.[2]).toEqual({
+      sessionId: null, reason: 'Aprendeu Raio', sheet: null, addTechniques: [{ entryId: ENTRY_ID }], removeTechniqueIds: [],
+    });
+  });
+
+  it('não aplica com regra de criação quebrada', async () => {
+    const { post, applyChange } = setup();
+    const res = await post(`${base}/changes`, JSON.stringify({ reason: 'x', sheet: { ...SHEET, skills: { acrobatics: 3 } } }), await makeToken(privateJwk));
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { error: string }).error).toBe('rules_broken');
+    expect(applyChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sem motivo', { sheet: SHEET }],
+    ['motivo só com espaços', { reason: '   ', sheet: SHEET }],
+    ['sem mudança nenhuma', { reason: 'nada' }],
+    ['sessão que não é uuid', { reason: 'x', sheet: SHEET, sessionId: 'sessao-2' }],
+    ['técnica a remover que não é uuid', { reason: 'x', removeTechniqueIds: ['kaminari'] }],
+    ['campo a mais', { reason: 'x', sheet: SHEET, changedBy: USER_ID }],
+  ])('recusa com 400: %s', async (_case, body) => {
+    const { post, applyChange } = setup();
+    const res = await post(`${base}/changes`, JSON.stringify(body), await makeToken(privateJwk));
+    expect(res.status).toBe(400);
+    expect(applyChange).not.toHaveBeenCalled();
+  });
+
+  it('o banco recusando vira 404 (personagem que não pode mudar) ou 400', async () => {
+    const token = await makeToken(privateJwk);
+    const body = JSON.stringify({ reason: 'x', sheet: SHEET });
+    expect((await setup({ applyChange: () => Promise.resolve({ error: 'not_found' }) }).post(`${base}/changes`, body, token)).status).toBe(404);
+    const invalid = await setup({ applyChange: () => Promise.resolve({ error: 'invalid_session' }) }).post(`${base}/changes`, body, token);
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toEqual({ error: 'invalid_session' });
+  });
+
+  it('ids inválidos dão 404 e tudo exige login', async () => {
+    const { get, post, getCharacter, applyChange, listChanges } = setup();
+    const token = await makeToken(privateJwk);
+    expect((await get(`/campaigns/${CAMPAIGN.id}/characters/x`, token)).status).toBe(404);
+    expect((await post(`/campaigns/${CAMPAIGN.id}/characters/x/changes`, JSON.stringify({ reason: 'x', sheet: SHEET }), token)).status).toBe(404);
+    expect((await get(base)).status).toBe(401);
+    expect((await get(`${base}/changes`)).status).toBe(401);
+    expect((await post(`${base}/changes`, JSON.stringify({ reason: 'x', sheet: SHEET }))).status).toBe(401);
+    expect(getCharacter).not.toHaveBeenCalled();
+    expect(applyChange).not.toHaveBeenCalled();
+    expect(listChanges).not.toHaveBeenCalled();
   });
 });
 
