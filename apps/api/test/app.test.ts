@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HonoJsonWebKey } from 'hono/utils/jwt/jws';
 import { createApp, type AppDeps } from '../src/app.ts';
 import type { Campaign, CreateCampaign, ListCampaigns, ListRulesets } from '../src/campaigns.ts';
+import type { CharacterSummary, CreateCharacter, DeleteCharacter, GetCampaignRuleset, ListCharacters } from '../src/characters.ts';
 import { createOriginMatcher } from '../src/origins.ts';
 import type { GetOwnProfile } from '../src/profiles.ts';
 import type { RuleEntry, SearchRules } from '../src/rules.ts';
@@ -36,6 +37,21 @@ const CANHAO: RuleEntry = {
 const NARUTO = { id: 'b0000000-0000-4000-8000-000000000001', name: 'Naruto Shinobi no Sho' };
 const CAMPAIGN: Campaign = { id: 'c0000000-0000-4000-8000-000000000001', name: 'Campanha A', role: 'gm', ruleset: NARUTO.name };
 const NEW_ID = 'c0000000-0000-4000-8000-000000000099';
+const CHARACTER_ID = 'd0000000-0000-4000-8000-000000000001';
+const ENTRY_ID = 'e0000000-0000-4000-8000-000000000002';
+/** Uma ficha válida do Shinobi no Sho (a do Sasuke, do livro), com um total escrito errado. */
+const SHEET = {
+  campaignLevel: 4,
+  attributes: { strength: 0, dexterity: 4, agility: 3, perception: 0, intelligence: 2, vigor: 1, spirit: 2 },
+  combatBases: { cc: 3, cd: 4, esq: 4, lm: 1 },
+  skills: { acrobatics: 1, alertness: 2 },
+  aptitudes: ['Reflexos'],
+  written: { esq: 7 },
+};
+const SUMMARY: CharacterSummary = {
+  id: CHARACTER_ID, name: 'Kenji', kind: 'pc', visibility: 'public', ownedByMe: true,
+  techniques: [{ name: 'Canhão', customName: 'Kaminari Dama', powerLevel: 1 }],
+};
 
 type Overrides = {
   getOwnProfile?: GetOwnProfile;
@@ -43,6 +59,10 @@ type Overrides = {
   listRulesets?: ListRulesets;
   listCampaigns?: ListCampaigns;
   createCampaign?: CreateCampaign;
+  getCampaignRuleset?: GetCampaignRuleset;
+  createCharacter?: CreateCharacter;
+  listCharacters?: ListCharacters;
+  deleteCharacter?: DeleteCharacter;
   isAllowedOrigin?: AppDeps['isAllowedOrigin'];
 };
 
@@ -52,6 +72,10 @@ function setup(overrides: Overrides = {}) {
   const listRulesets = vi.fn(overrides.listRulesets ?? (() => Promise.resolve([NARUTO])));
   const listCampaigns = vi.fn(overrides.listCampaigns ?? (() => Promise.resolve([CAMPAIGN])));
   const createCampaign = vi.fn(overrides.createCampaign ?? (() => Promise.resolve({ id: NEW_ID })));
+  const getCampaignRuleset = vi.fn(overrides.getCampaignRuleset ?? (() => Promise.resolve(NARUTO.name)));
+  const createCharacter = vi.fn(overrides.createCharacter ?? (() => Promise.resolve({ id: CHARACTER_ID })));
+  const listCharacters = vi.fn(overrides.listCharacters ?? (() => Promise.resolve([SUMMARY])));
+  const deleteCharacter = vi.fn(overrides.deleteCharacter ?? (() => Promise.resolve(true)));
   const app = createApp({
     keys: () => Promise.resolve([publicJwk]),
     issuer: ISSUER,
@@ -60,6 +84,10 @@ function setup(overrides: Overrides = {}) {
     listRulesets,
     listCampaigns,
     createCampaign,
+    getCampaignRuleset,
+    createCharacter,
+    listCharacters,
+    deleteCharacter,
     isAllowedOrigin: overrides.isAllowedOrigin ?? createOriginMatcher(WEB_ORIGIN),
     commit: COMMIT,
   });
@@ -71,7 +99,9 @@ function setup(overrides: Overrides = {}) {
       body,
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
-  return { app, get, post, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign };
+  const del = (path: string, token?: string) =>
+    app.request(path, { method: 'DELETE', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  return { app, get, post, del, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign, getCampaignRuleset, createCharacter, listCharacters, deleteCharacter };
 }
 
 describe('GET /health', () => {
@@ -292,6 +322,139 @@ describe('POST /campaigns', () => {
     expect(await res.json()).toEqual({ error: 'internal_error' });
     expect(JSON.stringify(error.mock.calls)).not.toContain('nome-reservado');
     error.mockRestore();
+  });
+});
+
+describe('personagens', () => {
+  const base = `/campaigns/${CAMPAIGN.id}/characters`;
+  const pc = (extra: Record<string, unknown> = {}) => JSON.stringify({ name: '  Hikaru ', kind: 'pc', sheet: SHEET, ...extra });
+
+  it('valida a ficha pelo módulo do sistema da campanha, sem salvar', async () => {
+    const { post, getCampaignRuleset, createCharacter } = setup();
+    const token = await makeToken(privateJwk);
+    const res = await post(`${base}/validate`, JSON.stringify(SHEET), token);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; report: { divergences: { field: string }[] } };
+    expect(body.ok).toBe(true);
+    expect(body.report.divergences.map((d) => d.field)).toEqual(['esq']);
+    expect(getCampaignRuleset).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id);
+    expect(createCharacter).not.toHaveBeenCalled();
+  });
+
+  it('a validação devolve os problemas de formato', async () => {
+    const res = await setup().post(`${base}/validate`, JSON.stringify({ campaignLevel: 3 }), await makeToken(privateJwk));
+    const body = (await res.json()) as { ok: boolean; problems: string[] };
+    expect(body.ok).toBe(false);
+    expect(body.problems.length).toBeGreaterThan(0);
+  });
+
+  it('salva o PC como do próprio usuário, com a ficha sem os totais escritos', async () => {
+    const { post, createCharacter } = setup();
+    const token = await makeToken(privateJwk);
+    const techniques = [{ entryId: ENTRY_ID, customName: ' Kaminari ', powerLevel: 2 }];
+    const res = await post(base, pc({ techniques }), token);
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: CHARACTER_ID });
+    const stored = { campaignLevel: SHEET.campaignLevel, attributes: SHEET.attributes, combatBases: SHEET.combatBases, skills: SHEET.skills, aptitudes: SHEET.aptitudes };
+    expect(createCharacter).toHaveBeenCalledWith(
+      { id: USER_ID, accessToken: token },
+      {
+        campaignId: CAMPAIGN.id, kind: 'pc', ownerUserId: USER_ID, name: 'Hikaru', visibility: 'public',
+        sheet: stored, techniques: [{ entryId: ENTRY_ID, customName: 'Kaminari', powerLevel: 2 }],
+      },
+    );
+  });
+
+  it('NPC não tem dono e pode ficar oculto, com ou sem ficha', async () => {
+    const { post, createCharacter } = setup();
+    await post(base, JSON.stringify({ name: 'Vilão', kind: 'npc', visibility: 'gm_only' }), await makeToken(privateJwk));
+    expect(createCharacter.mock.calls[0]?.[1]).toMatchObject({ kind: 'npc', ownerUserId: null, visibility: 'gm_only', sheet: null });
+  });
+
+  it('não salva com uma regra de criação quebrada, e diz qual', async () => {
+    const { post, createCharacter } = setup();
+    const broken = { ...SHEET, skills: { acrobatics: 3 } };
+    const res = await post(base, pc({ sheet: broken }), await makeToken(privateJwk));
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({
+      error: 'rules_broken',
+      violations: [{ rule: 'skills.limit', message: 'Acrobacia: 3 pontos gastos; o limite no NC 4 é 2.' }],
+    });
+    expect(createCharacter).not.toHaveBeenCalled();
+  });
+
+  it('não salva uma ficha fora do formato', async () => {
+    const { post, createCharacter } = setup();
+    const res = await post(base, pc({ sheet: { campaignLevel: 4 } }), await makeToken(privateJwk));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe('invalid_sheet');
+    expect(createCharacter).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sem nome', JSON.stringify({ kind: 'pc', sheet: SHEET })],
+    ['tipo desconhecido', JSON.stringify({ name: 'X', kind: 'boss', sheet: SHEET })],
+    ['PC oculto', JSON.stringify({ name: 'X', kind: 'pc', visibility: 'gm_only', sheet: SHEET })],
+    ['PC sem ficha', JSON.stringify({ name: 'X', kind: 'pc' })],
+    ['técnica sem entrada', pc({ techniques: [{ customName: 'X' }] })],
+    ['técnica com nível 0', pc({ techniques: [{ entryId: ENTRY_ID, powerLevel: 0 }] })],
+    ['técnica com campo a mais', pc({ techniques: [{ entryId: ENTRY_ID, owner: USER_ID }] })],
+    ['dono escolhido pelo cliente', pc({ ownerUserId: USER_ID })],
+    ['mais de 100 técnicas', pc({ techniques: Array.from({ length: 101 }, () => ({ entryId: ENTRY_ID })) })],
+    ['JSON inválido', '{'],
+  ])('recusa com 400: %s', async (_case, raw) => {
+    const { post, createCharacter } = setup();
+    const res = await post(base, raw, await makeToken(privateJwk));
+    expect(res.status).toBe(400);
+    expect(createCharacter).not.toHaveBeenCalled();
+  });
+
+  it('campanha que o usuário não vê dá 404; sistema sem módulo dá 422', async () => {
+    const hidden = setup({ getCampaignRuleset: () => Promise.resolve(null) });
+    const token = await makeToken(privateJwk);
+    expect((await hidden.post(base, pc(), token)).status).toBe(404);
+    expect((await hidden.post(`${base}/validate`, JSON.stringify(SHEET), token)).status).toBe(404);
+    const other = setup({ getCampaignRuleset: () => Promise.resolve('Outro Sistema') });
+    const res = await other.post(base, pc(), token);
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: 'unsupported_ruleset' });
+    expect(other.createCharacter).not.toHaveBeenCalled();
+  });
+
+  it('o banco recusando vira 403 (permissão) ou 400 (técnica fora do sistema)', async () => {
+    const token = await makeToken(privateJwk);
+    const forbidden = setup({ createCharacter: () => Promise.resolve({ error: 'forbidden' }) });
+    expect((await forbidden.post(base, pc(), token)).status).toBe(403);
+    const invalid = setup({ createCharacter: () => Promise.resolve({ error: 'invalid_technique' }) });
+    const res = await invalid.post(base, pc(), token);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid_technique' });
+  });
+
+  it('lista os personagens e apaga um, com o token do usuário', async () => {
+    const { get, del, listCharacters, deleteCharacter } = setup();
+    const token = await makeToken(privateJwk);
+    expect(await (await get(base, token)).json()).toEqual({ characters: [SUMMARY] });
+    expect(listCharacters).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id);
+    expect((await del(`${base}/${CHARACTER_ID}`, token)).status).toBe(204);
+    expect(deleteCharacter).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id, CHARACTER_ID);
+    const none = setup({ deleteCharacter: () => Promise.resolve(false) });
+    expect((await none.del(`${base}/${CHARACTER_ID}`, token)).status).toBe(404);
+  });
+
+  it('ids inválidos dão 404 e tudo exige login', async () => {
+    const { get, post, del, getCampaignRuleset, listCharacters, deleteCharacter } = setup();
+    const token = await makeToken(privateJwk);
+    expect((await post('/campaigns/x/characters', pc(), token)).status).toBe(404);
+    expect((await get('/campaigns/x/characters', token)).status).toBe(404);
+    expect((await del(`${base}/x`, token)).status).toBe(404);
+    expect((await post(base, pc())).status).toBe(401);
+    expect((await post(`${base}/validate`, JSON.stringify(SHEET))).status).toBe(401);
+    expect((await get(base)).status).toBe(401);
+    expect((await del(`${base}/${CHARACTER_ID}`)).status).toBe(401);
+    expect(getCampaignRuleset).not.toHaveBeenCalled();
+    expect(listCharacters).not.toHaveBeenCalled();
+    expect(deleteCharacter).not.toHaveBeenCalled();
   });
 });
 

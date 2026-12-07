@@ -2,6 +2,7 @@ import { createApp } from './app.ts';
 import { cachedJwks } from './auth.ts';
 import { supabaseCreateCampaign, supabaseListCampaigns, supabaseListRulesets } from './campaigns.ts';
 import type { Env } from './env.ts';
+import { supabaseCreateCharacter, supabaseDeleteCharacter, supabaseGetCampaignRuleset, supabaseListCharacters } from './characters.ts';
 import { createOriginMatcher } from './origins.ts';
 import { supabaseGetOwnProfile } from './profiles.ts';
 import { supabaseSearchRules } from './rules.ts';
@@ -21,6 +22,10 @@ export function createAppFromEnv(env: Env) {
     listRulesets: supabaseListRulesets(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     listCampaigns: supabaseListCampaigns(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     createCampaign: supabaseCreateCampaign(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    getCampaignRuleset: supabaseGetCampaignRuleset(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    createCharacter: supabaseCreateCharacter(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    listCharacters: supabaseListCharacters(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    deleteCharacter: supabaseDeleteCharacter(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     isAllowedOrigin: createOriginMatcher(env.WEB_ORIGIN, preview),
     commit: env.RENDER_GIT_COMMIT ?? null,
   });
