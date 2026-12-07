@@ -110,7 +110,7 @@ describe('entrar com código', () => {
     join(`  ${CODE} `);
 
     expect((await screen.findByText(/Você entrou na campanha/)).textContent).toBe('Você entrou na campanha “Next Gen” como jogador.');
-    expect(screen.getByRole('listitem').textContent).toBe('Next Gen · Jogador · Naruto Shinobi no Sho');
+    expect(screen.getByRole('listitem').textContent).toBe('Next Gen · Jogador · Naruto Shinobi no Sho Personagens');
     expect(calls(fetchFn, 'POST')).toEqual([
       [
         `${API_URL}/campaigns/join`,

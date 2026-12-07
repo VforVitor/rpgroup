@@ -66,3 +66,20 @@ function chakraCostText(cost: unknown): string | null {
 export function kindLabel(kind: string): string {
   return KIND_LABELS[kind] ?? kind;
 }
+
+const num = (value: unknown) => (typeof value === 'number' ? String(value) : '?');
+
+/**
+ * Os valores calculados da ficha do Shinobi no Sho em linhas curtas, para o relatório da
+ * validação. Os nomes dos campos vêm de apps/api/src/systems/naruto-sns/sheet.ts.
+ */
+export function sheetSummary(computed: Record<string, unknown>): string[] {
+  const combat = (computed.combat ?? {}) as Record<string, unknown>;
+  const points = (computed.points ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  const acuidade = typeof combat.ccAcuidade === 'number' ? ` (Acuidade ${String(combat.ccAcuidade)})` : '';
+  return [
+    `Vitalidade ${num(computed.vitality)} · Chakra ${num(computed.chakra)} · Iniciativa ${num(computed.initiative)}`,
+    `CC ${num(combat.cc)}${acuidade} · CD ${num(combat.cd)} · ESQ ${num(combat.esq)} · LM ${num(combat.lm)}`,
+    `Pontos: atributos ${num(points.attributes?.spent)}/${num(points.attributes?.available)} · perícias ${num(points.skills?.spent)}/${num(points.skills?.available)}`,
+  ];
+}
