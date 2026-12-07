@@ -167,7 +167,7 @@ describe('validateSheet: regras de criação', () => {
     expect(report(tooMuch).violations).toEqual([
       { rule: 'points.attributes', message: '15 pontos gastos em atributos; o NC 4 dá 12, mais 2 do mestre.' },
     ]);
-    const skills = { ...SASUKE_INPUTS, skills: { ...SASUKE.skills, art: 1 }, grantedPoints: { skills: 1, reason: 'treino' } };
+    const skills = { ...SASUKE_INPUTS, skills: { ...SASUKE.skills, art: 1 }, grantedPoints: { attributes: 0, skills: 1, reason: 'treino' } };
     expect(rules(skills)).toEqual([]);
   });
 
