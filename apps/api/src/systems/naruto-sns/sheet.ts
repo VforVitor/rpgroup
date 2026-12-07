@@ -111,6 +111,17 @@ export const sheetSchema = z.strictObject({
   skills: z.partialRecord(z.enum(SKILLS as [Skill, ...Skill[]]), score).default({}),
   /** Nomes das aptidões como no livro. */
   aptitudes: z.array(z.string().trim().min(1).max(120)).max(100).default([]),
+  /**
+   * Pontos que o mestre concedeu além da Tabela de Evolução, com o motivo. Somam ao disponível,
+   * e o relatório mostra de onde veio a diferença.
+   */
+  grantedPoints: z
+    .strictObject({
+      attributes: z.int().min(0).max(99).default(0),
+      skills: z.int().min(0).max(99).default(0),
+      reason: z.string().trim().min(1).max(500),
+    })
+    .optional(),
   /** Totais escritos na ficha de papel, para comparar com o cálculo. */
   written: writtenSchema.optional(),
 });
@@ -125,14 +136,20 @@ export type Computed = {
   skills: Record<Skill, number | null>;
   initiative: number;
   points: {
-    attributes: { spent: number; available: number };
-    skills: { spent: number; available: number };
+    attributes: { spent: number; available: number; granted: number };
+    skills: { spent: number; available: number; granted: number };
   };
 };
 
 export type Divergence = { field: string; label: string; written: number | null; expected: number | null; note?: string };
 export type Violation = { rule: string; message: string };
-export type SheetReport = { computed: Computed; divergences: Divergence[]; violations: Violation[] };
+export type SheetReport = {
+  computed: Computed;
+  divergences: Divergence[];
+  violations: Violation[];
+  /** O motivo dos pontos concedidos pelo mestre, quando houver. */
+  grantedReason?: string;
+};
 
 export type SheetResult = { ok: true; report: SheetReport } | { ok: false; problems: string[] };
 
@@ -189,13 +206,27 @@ export function computeSheet(sheet: Sheet): { computed: Computed; notes: Partial
   ) as Record<Skill, number | null>;
 
   // Iniciativa: Prontidão + Agilidade (ficha do exemplo, p. 24).
-  const initiative = (skills.alertness ?? 0) + attr.agility;
+  let initiative = (skills.alertness ?? 0) + attr.agility;
+  if (hasAptitude(sheet, 'Diligente')) {
+    initiative += 3;
+    notes.initiative = 'Diligente: +3';
+  }
 
   const evolution = EVOLUTION[nc];
   if (!evolution) throw new RangeError(`Nível de campanha fora da tabela: ${String(nc)}`);
+  // Os pontos concedidos pelo mestre somam ao que a tabela dá.
+  const granted = { attributes: sheet.grantedPoints?.attributes ?? 0, skills: sheet.grantedPoints?.skills ?? 0 };
   const points = {
-    attributes: { spent: ATTRIBUTES.reduce((sum, a) => sum + attr[a], 0), available: evolution.attributes },
-    skills: { spent: SKILLS.reduce((sum, s) => sum + (sheet.skills[s] ?? 0), 0), available: evolution.skills },
+    attributes: {
+      spent: ATTRIBUTES.reduce((sum, a) => sum + attr[a], 0),
+      available: evolution.attributes + granted.attributes,
+      granted: granted.attributes,
+    },
+    skills: {
+      spent: SKILLS.reduce((sum, s) => sum + (sheet.skills[s] ?? 0), 0),
+      available: evolution.skills + granted.skills,
+      granted: granted.skills,
+    },
   };
 
   return { computed: { vitality, chakra, combat, skills, initiative, points }, notes };
@@ -212,7 +243,9 @@ function checkRules(sheet: Sheet, computed: Computed): Violation[] {
     const { spent, available } = computed.points[kind];
     if (spent > available) {
       const label = kind === 'attributes' ? 'atributos' : 'perícias';
-      violations.push({ rule: `points.${kind}`, message: `${String(spent)} pontos gastos em ${label}; o NC ${String(nc)} dá ${String(available)}.` });
+      const { granted } = computed.points[kind];
+      const source = granted > 0 ? `o NC ${String(nc)} dá ${String(available - granted)}, mais ${String(granted)} do mestre` : `o NC ${String(nc)} dá ${String(available)}`;
+      violations.push({ rule: `points.${kind}`, message: `${String(spent)} pontos gastos em ${label}; ${source}.` });
     }
   }
 
@@ -299,5 +332,7 @@ export function validateSheet(input: unknown): SheetResult {
   }
   const sheet = parsed.data;
   const { computed, notes } = computeSheet(sheet);
-  return { ok: true, report: { computed, divergences: compareWritten(sheet, computed, notes), violations: checkRules(sheet, computed) } };
+  const report: SheetReport = { computed, divergences: compareWritten(sheet, computed, notes), violations: checkRules(sheet, computed) };
+  if (sheet.grantedPoints) report.grantedReason = sheet.grantedPoints.reason;
+  return { ok: true, report };
 }

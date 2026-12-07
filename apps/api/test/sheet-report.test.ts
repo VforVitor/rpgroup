@@ -31,6 +31,14 @@ describe('formatSheetResult', () => {
     ]);
   });
 
+  it('mostra os pontos concedidos pelo mestre e o motivo', () => {
+    const sheet = { ...SHEET, grantedPoints: { attributes: 2, reason: 'sessão 1' } };
+    expect(formatSheetResult(validateSheet(sheet)).slice(2, 4)).toEqual([
+      'Pontos: atributos 12/14, perícias 3/8',
+      'Concedidos pelo mestre: 2 de atributo e 0 de perícia (sessão 1)',
+    ]);
+  });
+
   it('mostra onde a ficha está fora do formato', () => {
     expect(formatSheetResult(validateSheet({ ...SHEET, campaignLevel: 3 }))).toEqual([
       'Ficha fora do formato:',

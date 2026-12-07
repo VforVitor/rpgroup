@@ -12,6 +12,9 @@ export function formatSheetResult(result: SheetResult): string[] {
     `CC ${String(combat.cc)}${combat.ccAcuidade === undefined ? '' : ` (Acuidade ${String(combat.ccAcuidade)})`}, CD ${String(combat.cd)}, ESQ ${String(combat.esq)}, LM ${String(combat.lm)}`,
     `Pontos: atributos ${String(points.attributes.spent)}/${String(points.attributes.available)}, perícias ${String(points.skills.spent)}/${String(points.skills.available)}`,
   ];
+  if (result.report.grantedReason !== undefined) {
+    lines.push(`Concedidos pelo mestre: ${String(points.attributes.granted)} de atributo e ${String(points.skills.granted)} de perícia (${result.report.grantedReason})`);
+  }
   if (divergences.length === 0 && violations.length === 0) return [...lines, 'Nenhuma divergência nem regra quebrada.'];
   if (divergences.length > 0) {
     lines.push(`Divergências (${String(divergences.length)}):`);
