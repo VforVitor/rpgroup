@@ -6,6 +6,7 @@ import { requireUser, type AuthVariables } from './auth.ts';
 import type { CreateCampaign, ListCampaigns, ListRulesets } from './campaigns.ts';
 import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from './invites.ts';
 import type { CreateCharacter, DeleteCharacter, GetCampaignRuleset, ListCharacters } from './characters.ts';
+import type { CreateSession, DeleteSession, ListSessions } from './sessions.ts';
 import { systemFor } from './systems/index.ts';
 import type { GetOwnProfile } from './profiles.ts';
 import type { SearchRules } from './rules.ts';
@@ -30,6 +31,9 @@ export type AppDeps = {
   createCharacter: CreateCharacter;
   listCharacters: ListCharacters;
   deleteCharacter: DeleteCharacter;
+  listSessions: ListSessions;
+  createSession: CreateSession;
+  deleteSession: DeleteSession;
   /** Diz se uma origem de navegador pode chamar a API (CORS). Ver `origins.ts`. */
   isAllowedOrigin: (origin: string) => boolean;
   /** Commit publicado, ou null fora do Render. */
@@ -46,6 +50,12 @@ const newCampaign = z.strictObject({ name: z.string().trim().min(1).max(120), ru
 const joinBody = z.strictObject({ code: z.string().trim().min(1).max(64) });
 
 const id = z.uuid();
+
+/** Uma sessão nova: o número na campanha e, se houver, a data em que foi jogada (AAAA-MM-DD). */
+const sessionBody = z.strictObject({
+  number: z.int().min(1).max(9999),
+  playedOn: z.iso.date().nullable().default(null),
+});
 
 /** Uma técnica do personagem: a entrada do livro, o nome que ele deu, o nível do poder e notas. */
 const techniqueBody = z.strictObject({
@@ -237,6 +247,33 @@ export function createApp(deps: AppDeps) {
     const characterId = id.safeParse(c.req.param('characterId'));
     if (!campaignId.success || !characterId.success) return c.json({ error: 'not_found' }, 404);
     const deleted = await deps.deleteCharacter(c.get('user'), campaignId.data, characterId.data);
+    return deleted ? c.body(null, 204) : c.json({ error: 'not_found' }, 404);
+  });
+
+  // Sessões (Fase 3, passo 3a). Todos os membros veem; só o mestre cria e apaga (RLS).
+  app.get('/campaigns/:campaignId/sessions', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    if (!campaignId.success) return c.json({ error: 'not_found' }, 404);
+    return c.json({ sessions: await deps.listSessions(c.get('user'), campaignId.data) });
+  });
+
+  app.post('/campaigns/:campaignId/sessions', auth, limitBody, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    if (!campaignId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    if (!read.ok) return c.json({ error: 'invalid_body' }, 400);
+    const input = sessionBody.safeParse(read.body);
+    if (!input.success) return c.json({ error: 'invalid_body' }, 400);
+    const result = await deps.createSession(c.get('user'), campaignId.data, input.data);
+    if ('error' in result) return c.json({ error: result.error }, result.error === 'forbidden' ? 403 : 409);
+    return c.json(result, 201);
+  });
+
+  app.delete('/campaigns/:campaignId/sessions/:sessionId', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const sessionId = id.safeParse(c.req.param('sessionId'));
+    if (!campaignId.success || !sessionId.success) return c.json({ error: 'not_found' }, 404);
+    const deleted = await deps.deleteSession(c.get('user'), campaignId.data, sessionId.data);
     return deleted ? c.body(null, 204) : c.json({ error: 'not_found' }, 404);
   });
 

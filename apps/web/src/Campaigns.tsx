@@ -2,6 +2,7 @@ import { useEffect, useState, type SubmitEvent } from 'react';
 import { createCampaign, fetchCampaigns, fetchRulesets, type Campaign, type Ruleset } from './api.ts';
 import { CharactersPanel } from './Characters.tsx';
 import { InvitePanel, JoinCampaign } from './Invites.tsx';
+import { SessionsPanel } from './Sessions.tsx';
 
 const ROLE_LABELS: Record<Campaign['role'], string> = { gm: 'Mestre', player: 'Jogador' };
 
@@ -23,6 +24,7 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
   const [create, setCreate] = useState<Create>({ status: 'idle' });
   const [inviting, setInviting] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [sessionsOf, setSessionsOf] = useState<string | null>(null);
   const [joined, setJoined] = useState<string | null>(null);
 
   useEffect(() => {
@@ -83,7 +85,23 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
                 onClick={() => { setViewing(viewing === campaign.id ? null : campaign.id); }}
               >
                 Personagens
+              </button>{' '}
+              <button
+                type="button"
+                aria-expanded={sessionsOf === campaign.id}
+                onClick={() => { setSessionsOf(sessionsOf === campaign.id ? null : campaign.id); }}
+              >
+                Sessões
               </button>
+              {sessionsOf === campaign.id && (
+                <SessionsPanel
+                  apiUrl={apiUrl}
+                  accessToken={accessToken}
+                  campaignId={campaign.id}
+                  campaignName={campaign.name}
+                  isGm={campaign.role === 'gm'}
+                />
+              )}
               {viewing === campaign.id && (
                 <CharactersPanel
                   apiUrl={apiUrl}

@@ -218,3 +218,38 @@ export async function deleteCharacter(apiUrl: string, accessToken: string, campa
   const res = await fetchFn(`${charactersUrl(apiUrl, campaignId)}/${encodeURIComponent(characterId)}`, { method: 'DELETE', headers: auth(accessToken) });
   if (!res.ok) throw new ApiError(res.status);
 }
+
+const sessionSchema = z.object({ id: z.uuid(), number: z.int(), playedOn: z.string().nullable() });
+export type Session = z.infer<typeof sessionSchema>;
+
+const sessionsUrl = (apiUrl: string, campaignId: string) => `${apiUrl}/campaigns/${encodeURIComponent(campaignId)}/sessions`;
+
+/** As sessões da campanha, da mais recente para a mais antiga. */
+export async function fetchSessions(apiUrl: string, accessToken: string, campaignId: string, fetchFn: typeof fetch = fetch): Promise<Session[]> {
+  const res = await fetchFn(sessionsUrl(apiUrl, campaignId), { headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+  return z.object({ sessions: z.array(sessionSchema) }).parse(await res.json()).sessions;
+}
+
+/** Cria uma sessão (só o mestre). Devolve o id, ou por que a API recusou. */
+export async function createSession(
+  apiUrl: string,
+  accessToken: string,
+  campaignId: string,
+  input: { number: number; playedOn: string | null },
+  fetchFn: typeof fetch = fetch,
+): Promise<{ id: string } | { error: 'number_taken' | 'failed' }> {
+  const res = await fetchFn(sessionsUrl(apiUrl, campaignId), {
+    method: 'POST',
+    headers: { ...auth(accessToken), 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (res.status === 409) return { error: 'number_taken' };
+  if (!res.ok) return { error: 'failed' };
+  return z.object({ id: z.uuid() }).parse(await res.json());
+}
+
+export async function deleteSession(apiUrl: string, accessToken: string, campaignId: string, sessionId: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  const res = await fetchFn(`${sessionsUrl(apiUrl, campaignId)}/${encodeURIComponent(sessionId)}`, { method: 'DELETE', headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+}
