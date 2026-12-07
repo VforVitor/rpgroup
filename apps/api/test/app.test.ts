@@ -3,6 +3,7 @@ import type { HonoJsonWebKey } from 'hono/utils/jwt/jws';
 import { createApp, type AppDeps } from '../src/app.ts';
 import type { Campaign, CreateCampaign, ListCampaigns, ListRulesets } from '../src/campaigns.ts';
 import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from '../src/invites.ts';
+import type { CreateSession, DeleteSession, ListSessions, Session } from '../src/sessions.ts';
 import type { CharacterSummary, CreateCharacter, DeleteCharacter, GetCampaignRuleset, ListCharacters } from '../src/characters.ts';
 import { createOriginMatcher } from '../src/origins.ts';
 import type { GetOwnProfile } from '../src/profiles.ts';
@@ -38,6 +39,7 @@ const CANHAO: RuleEntry = {
 const NARUTO = { id: 'b0000000-0000-4000-8000-000000000001', name: 'Naruto Shinobi no Sho' };
 const CAMPAIGN: Campaign = { id: 'c0000000-0000-4000-8000-000000000001', name: 'Campanha A', role: 'gm', ruleset: NARUTO.name };
 const NEW_ID = 'c0000000-0000-4000-8000-000000000099';
+const SESSION: Session = { id: 'f1000000-0000-4000-8000-000000000001', number: 2, playedOn: '2026-11-21' };
 const INVITE_ID = 'd2000000-0000-4000-8000-000000000001';
 const CODE = '0123456789abcdef0123456789abcdef';
 const INVITE = { id: INVITE_ID, createdAt: '2026-12-07T10:00:00+00:00', expiresAt: '2026-12-14T10:00:00+00:00' };
@@ -67,6 +69,9 @@ type Overrides = {
   listInvites?: ListInvites;
   revokeInvite?: RevokeInvite;
   joinCampaign?: JoinCampaign;
+  listSessions?: ListSessions;
+  createSession?: CreateSession;
+  deleteSession?: DeleteSession;
   getCampaignRuleset?: GetCampaignRuleset;
   createCharacter?: CreateCharacter;
   listCharacters?: ListCharacters;
@@ -83,6 +88,9 @@ function setup(overrides: Overrides = {}) {
   const createInvite = vi.fn(overrides.createInvite ?? (() => Promise.resolve({ id: INVITE_ID, code: CODE, expiresAt: INVITE.expiresAt })));
   const listInvites = vi.fn(overrides.listInvites ?? (() => Promise.resolve([INVITE])));
   const revokeInvite = vi.fn(overrides.revokeInvite ?? (() => Promise.resolve(true)));
+  const listSessions = vi.fn(overrides.listSessions ?? (() => Promise.resolve([SESSION])));
+  const createSession = vi.fn(overrides.createSession ?? (() => Promise.resolve({ id: SESSION.id })));
+  const deleteSession = vi.fn(overrides.deleteSession ?? (() => Promise.resolve(true)));
   const joinCampaign = vi.fn(overrides.joinCampaign ?? (() => Promise.resolve({ campaignId: CAMPAIGN.id })));
   const getCampaignRuleset = vi.fn(overrides.getCampaignRuleset ?? (() => Promise.resolve(NARUTO.name)));
   const createCharacter = vi.fn(overrides.createCharacter ?? (() => Promise.resolve({ id: CHARACTER_ID })));
@@ -104,6 +112,9 @@ function setup(overrides: Overrides = {}) {
     createCharacter,
     listCharacters,
     deleteCharacter,
+    listSessions,
+    createSession,
+    deleteSession,
     isAllowedOrigin: overrides.isAllowedOrigin ?? createOriginMatcher(WEB_ORIGIN),
     commit: COMMIT,
   });
@@ -117,7 +128,7 @@ function setup(overrides: Overrides = {}) {
     });
   const del = (path: string, token?: string) =>
     app.request(path, { method: 'DELETE', headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  return { app, get, post, del, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign, createInvite, listInvites, revokeInvite, joinCampaign, getCampaignRuleset, createCharacter, listCharacters, deleteCharacter };
+  return { app, get, post, del, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign, createInvite, listInvites, revokeInvite, joinCampaign, getCampaignRuleset, createCharacter, listCharacters, deleteCharacter, listSessions, createSession, deleteSession };
 }
 
 describe('GET /health', () => {
@@ -574,6 +585,75 @@ describe('personagens', () => {
     expect(getCampaignRuleset).not.toHaveBeenCalled();
     expect(listCharacters).not.toHaveBeenCalled();
     expect(deleteCharacter).not.toHaveBeenCalled();
+  });
+});
+
+describe('sessões', () => {
+  const base = `/campaigns/${CAMPAIGN.id}/sessions`;
+
+  it('lista as sessões com o token do usuário', async () => {
+    const { get, listSessions } = setup();
+    const token = await makeToken(privateJwk);
+    expect(await (await get(base, token)).json()).toEqual({ sessions: [SESSION] });
+    expect(listSessions).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id);
+  });
+
+  it('cria com número e data; a data pode faltar', async () => {
+    const { post, createSession } = setup();
+    const token = await makeToken(privateJwk);
+    const res = await post(base, JSON.stringify({ number: 3, playedOn: '2026-12-05' }), token);
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: SESSION.id });
+    expect(createSession).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id, { number: 3, playedOn: '2026-12-05' });
+    await post(base, JSON.stringify({ number: 4 }), token);
+    expect(createSession.mock.calls[1]?.[2]).toEqual({ number: 4, playedOn: null });
+  });
+
+  it.each([
+    ['sem número', { playedOn: '2026-12-05' }],
+    ['número zero', { number: 0 }],
+    ['número fracionado', { number: 1.5 }],
+    ['data em outro formato', { number: 3, playedOn: '05/12/2026' }],
+    ['data impossível', { number: 3, playedOn: '2026-02-30' }],
+    ['campo a mais', { number: 3, campaignId: CAMPAIGN.id }],
+  ])('recusa com 400: %s', async (_case, body) => {
+    const { post, createSession } = setup();
+    const res = await post(base, JSON.stringify(body), await makeToken(privateJwk));
+    expect(res.status).toBe(400);
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it('quem não é mestre recebe 403; número repetido, 409', async () => {
+    const token = await makeToken(privateJwk);
+    const forbidden = setup({ createSession: () => Promise.resolve({ error: 'forbidden' }) });
+    expect((await forbidden.post(base, JSON.stringify({ number: 3 }), token)).status).toBe(403);
+    const taken = setup({ createSession: () => Promise.resolve({ error: 'number_taken' }) });
+    const res = await taken.post(base, JSON.stringify({ number: 2 }), token);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'number_taken' });
+  });
+
+  it('apaga com 204, e 404 quando não havia o que apagar', async () => {
+    const { del, deleteSession } = setup();
+    const token = await makeToken(privateJwk);
+    expect((await del(`${base}/${SESSION.id}`, token)).status).toBe(204);
+    expect(deleteSession).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id, SESSION.id);
+    const none = setup({ deleteSession: () => Promise.resolve(false) });
+    expect((await none.del(`${base}/${SESSION.id}`, token)).status).toBe(404);
+  });
+
+  it('ids inválidos dão 404 e tudo exige login', async () => {
+    const { get, post, del, listSessions, createSession, deleteSession } = setup();
+    const token = await makeToken(privateJwk);
+    expect((await get('/campaigns/x/sessions', token)).status).toBe(404);
+    expect((await post('/campaigns/x/sessions', JSON.stringify({ number: 1 }), token)).status).toBe(404);
+    expect((await del(`${base}/x`, token)).status).toBe(404);
+    expect((await get(base)).status).toBe(401);
+    expect((await post(base, JSON.stringify({ number: 1 }))).status).toBe(401);
+    expect((await del(`${base}/${SESSION.id}`)).status).toBe(401);
+    expect(listSessions).not.toHaveBeenCalled();
+    expect(createSession).not.toHaveBeenCalled();
+    expect(deleteSession).not.toHaveBeenCalled();
   });
 });
 

@@ -1,0 +1,108 @@
+import { useEffect, useState, type SubmitEvent } from 'react';
+import { createSession, deleteSession, fetchSessions, type Session } from './api.ts';
+
+type Props = { apiUrl: string; accessToken: string; campaignId: string; campaignName: string; isGm: boolean };
+
+/** "2026-11-21" como "21/11/2026", sem passar por fuso horário. */
+function formatDate(iso: string): string {
+  const [year, month, day] = iso.split('-');
+  return `${day ?? ''}/${month ?? ''}/${year ?? ''}`;
+}
+
+/** As sessões de uma campanha. Todos os membros veem; só o mestre cria e exclui. */
+export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, isGm }: Props) {
+  const [sessions, setSessions] = useState<Session[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [number, setNumber] = useState('');
+  const [playedOn, setPlayedOn] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  // O número sugerido é o seguinte ao da sessão mais recente.
+  function show(list: Session[]) {
+    setSessions(list);
+    setNumber(String((list[0]?.number ?? 0) + 1));
+  }
+
+  useEffect(() => {
+    let active = true;
+    fetchSessions(apiUrl, accessToken, campaignId).then(
+      (list) => { if (active) show(list); },
+      () => { if (active) setError('Não foi possível carregar as sessões.'); },
+    );
+    return () => { active = false; };
+  }, [apiUrl, accessToken, campaignId]);
+
+  async function create() {
+    setBusy(true);
+    setError(null);
+    const result = await createSession(apiUrl, accessToken, campaignId, { number: Number(number), playedOn: playedOn === '' ? null : playedOn })
+      .catch(() => ({ error: 'failed' as const }));
+    if ('error' in result) {
+      setError(result.error === 'number_taken' ? `Já existe a sessão ${number} nesta campanha.` : 'Não foi possível criar a sessão.');
+    } else {
+      setPlayedOn('');
+      show(await fetchSessions(apiUrl, accessToken, campaignId));
+    }
+    setBusy(false);
+  }
+
+  function onSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    if (!/^\d+$/.test(number) || Number(number) < 1 || busy) return;
+    void create();
+  }
+
+  async function remove(sessionId: string) {
+    setConfirming(null);
+    try {
+      await deleteSession(apiUrl, accessToken, campaignId, sessionId);
+      show(await fetchSessions(apiUrl, accessToken, campaignId));
+    } catch {
+      setError('Não foi possível excluir a sessão.');
+    }
+  }
+
+  return (
+    <div role="group" aria-label={`Sessões de ${campaignName}`}>
+      {sessions && sessions.length === 0 && <p>Nenhuma sessão registrada ainda.</p>}
+      {sessions && sessions.length > 0 && (
+        <ul aria-label="Sessões">
+          {sessions.map((s) => (
+            <li key={s.id}>
+              Sessão {s.number}
+              {s.playedOn ? ` · ${formatDate(s.playedOn)}` : ''}
+              {isGm &&
+                (confirming === s.id ? (
+                  <>
+                    {' '}
+                    <button type="button" onClick={() => void remove(s.id)}>Confirmar exclusão</button>
+                    <button type="button" onClick={() => { setConfirming(null); }}>Cancelar</button>
+                  </>
+                ) : (
+                  <>
+                    {' '}
+                    <button type="button" onClick={() => { setConfirming(s.id); }}>Excluir</button>
+                  </>
+                ))}
+            </li>
+          ))}
+        </ul>
+      )}
+      {isGm && sessions && (
+        <form aria-label="Nova sessão" onSubmit={onSubmit}>
+          <label>
+            Número
+            <input type="number" min={1} max={9999} required value={number} onChange={(e) => { setNumber(e.target.value); }} />
+          </label>
+          <label>
+            Data em que foi jogada
+            <input type="date" value={playedOn} onChange={(e) => { setPlayedOn(e.target.value); }} />
+          </label>
+          <button type="submit" disabled={busy}>Criar sessão</button>
+        </form>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
