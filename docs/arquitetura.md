@@ -123,7 +123,7 @@ Cada entrada de regra é a unidade de consulta direta. A coluna `search` é um `
 
 A hierarquia do livro (poder → efeito) fica em `parent_id`, reproduzindo o sumário interno do PDF. A coluna `source_path` guarda esse caminho ("Poderes > Raiton > Efeitos de Nível 2 > Lâmina de Raios") e é a chave que torna a ingestão idempotente (ADR-28).
 
-Os campos específicos de cada tipo ficam em `data`, validados pelos schemas do módulo do sistema de regras. Para os efeitos do Shinobi no Sho: nível do efeito, disponível para, pré-requisito, ação, alcance, alvo, área de efeito, dano e duração, todos opcionais. O **custo de chakra não é um campo fixo**: é calculado pelo módulo do sistema (por regra geral, igual ao nível usado), e só as entradas com exceção guardam um valor próprio em `data` (ADR-29).
+Os campos específicos de cada tipo ficam em `data`, validados pelos schemas do módulo do sistema de regras. Para os efeitos do Shinobi no Sho: nível do efeito, disponível para, pré-requisito, ação, alcance, alvo, área de efeito, dano e duração, todos opcionais. O **custo de chakra não é um campo fixo**: é calculado pelo módulo do sistema (por regra geral, igual ao nível usado), e só as entradas com exceção guardam um valor próprio em `data` (ADR-29): um valor fixo, uma fórmula pelo nível usado ou a indicação de que o custo depende do texto (ADR-48).
 
 Os chunks para busca semântica são derivados das entradas (ADR-24).
 

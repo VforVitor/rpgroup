@@ -18,7 +18,9 @@ import fixtureJson from './fixtures/livro-basico.json' with { type: 'json' };
  */
 const fixture = z
   .object({
-    totals: z.object({ entries: z.int(), byKind: z.record(z.string(), z.int()), invalid: z.int() }),
+    totals: z.object({ entries: z.int(), byKind: z.record(z.string(), z.int()), invalid: z.int(), chakraReview: z.int() }),
+    /** O custo de cada entrada com o rótulo "Custo de Chakra", conferido com o rótulo no livro (ADR-29). */
+    chakra: z.record(z.string(), z.record(z.string(), z.unknown()).nullable()),
     entries: z.array(
       z.object({
         sourcePath: z.string(),
@@ -49,6 +51,19 @@ describe.skipIf(!pdfPath)('regressão da ingestão no Livro Básico', () => {
     expect(report.invalid).toHaveLength(fixture.totals.invalid);
     expect(report.entries).toHaveLength(fixture.totals.entries);
     expect(byKind).toEqual(fixture.totals.byKind);
+    expect(report.chakraMentions).toHaveLength(fixture.totals.chakraReview);
+    expect(report.unusedChakraExceptions).toEqual([]);
+  });
+
+  it('lê o custo de todas as entradas com o rótulo "Custo de Chakra"', () => {
+    const actual = Object.fromEntries(
+      Object.keys(fixture.chakra).map((path) => [path, report.entries.find((e) => e.sourcePath === path)?.data.chakraCost ?? null]),
+    );
+    expect(actual).toEqual(fixture.chakra);
+    // Nenhuma outra entrada ganhou custo próprio sem estar na lista.
+    const withCost = report.entries.filter((e) => e.data.chakraCost !== undefined).map((e) => e.sourcePath);
+    expect(withCost.sort()).toEqual(Object.keys(fixture.chakra).filter((path) => fixture.chakra[path] !== null).sort());
+    expect(report.unknownLabels.filter((u) => u.label === 'Custo de Chakra')).toEqual([]);
   });
 
   it.each(fixture.entries.map((entry) => [entry.name, entry] as const))('%s bate com o livro', (_, expected) => {

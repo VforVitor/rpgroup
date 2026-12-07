@@ -34,6 +34,26 @@ describe('parseEntryData', () => {
     expect(parseEntryData('effect', { level: 3, chakraCost: { fixed: 1 } }).ok).toBe(true);
   });
 
+  it('aceita o custo como fórmula pelo nível usado ou dependente do texto', () => {
+    expect(parseEntryData('effect', { chakraCost: { perLevel: 1, plus: 2 } }).ok).toBe(true);
+    expect(parseEntryData('effect', { chakraCost: { seeText: true } }).ok).toBe(true);
+  });
+
+  it('recusa custos malformados', () => {
+    for (const chakraCost of [
+      { perLevel: 0, plus: 0 },
+      { perLevel: 1 },
+      { perLevel: 1, plus: -1 },
+      { perLevel: 1.5, plus: 0 },
+      { seeText: false },
+      { fixed: 1, perLevel: 1, plus: 0 },
+      { fixed: 1, seeText: true },
+      {},
+    ]) {
+      expect(parseEntryData('effect', { chakraCost }).ok, JSON.stringify(chakraCost)).toBe(false);
+    }
+  });
+
   it('recusa campos desconhecidos, sinal de erro na extração', () => {
     const result = parseEntryData('effect', { ...orbe, custo: 2 });
     expect(result).toEqual({ ok: false, problems: [expect.stringMatching(/custo/)] });

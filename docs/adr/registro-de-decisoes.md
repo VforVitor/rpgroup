@@ -598,6 +598,20 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 
 **Custo aceito:** corrigir uma técnica errada exige apagar e recriar o personagem inteiro, o que só é tolerável enquanto as fichas são poucas e convertidas uma vez.
 
+## Custo de chakra
+
+### ADR-48 — Formas do custo de chakra próprio e de onde ele vem
+
+**Status:** Aceita. Detalha o ADR-29.
+
+**Decisão:** o custo próprio de uma entrada tem três formas, no módulo do sistema: valor fixo (`fixed`), fórmula pelo nível usado (`perLevel` e `plus`) e dependente do texto (`seeText`), que o cálculo recusa em vez de inventar um número. Nas fórmulas do livro, "por nível do poder" é por **nível usado na ação**, como na regra geral (decisão do mestre). A ingestão lê o rótulo "Custo de Chakra" do livro: número vira `fixed`, as fórmulas "N por nível do poder" e "M +N por nível do poder" viram `perLevel`, "padrão do poder" não cria exceção, e o resto vira `seeText`. Para o que o rótulo não cobre, uma lista revisada pelo mestre no repositório (`apps/api/scripts/ingest/chakra-exceptions.ts`, só caminho e custo) vale mais que o rótulo. A ingestão lista para revisão só os poderes, efeitos e aptidões que falam de chakra sem custo próprio.
+
+**Motivo:** no Livro Básico, 21 entradas têm o rótulo: 7 com número, 4 com fórmula (Rasengan), 1 com a regra geral e 9 que mandam ler o texto ou misturam custos de criação e de uso. Um campo só numérico perderia as fórmulas ou mostraria um número errado para as que dependem do texto. As 159 regras gerais que citam chakra explicam o recurso, não são técnicas com custo, e só enchiam a revisão.
+
+**Alternativa descartada:** guardar o texto do rótulo e interpretá-lo na hora do cálculo. O cálculo ficaria espalhado e sem validação por schema, e um texto cortado na extração passaria despercebido.
+
+**Custo aceito:** as entradas `seeText` não têm custo calculado; quem usa lê o texto. A lista revisada é mantida à mão, e um caminho que não existe mais no livro impede a gravação para não virar uma exceção esquecida.
+
 ## Adiado e em aberto
 
 O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`. O resto fica para depois, quando os evals mostrarem necessidade.

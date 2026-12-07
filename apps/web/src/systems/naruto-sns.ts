@@ -42,7 +42,25 @@ export function displayFields(data: Record<string, unknown>): { label: string; v
     }
   }
   if (data.meta === true) fields.push({ label: 'Meta', value: 'Sim' });
+  const cost = chakraCostText(data.chakraCost);
+  if (cost !== null) fields.push({ label: 'Custo de Chakra', value: cost });
   return fields;
+}
+
+/**
+ * O custo de chakra próprio da entrada, como texto. Sem custo próprio vale a regra geral (igual
+ * ao nível usado) e a tela não mostra nada. Nas fórmulas, "por nível" é por nível usado (ADR-29).
+ */
+function chakraCostText(cost: unknown): string | null {
+  if (typeof cost !== 'object' || cost === null) return null;
+  const { fixed, perLevel, plus, seeText } = cost as Record<string, unknown>;
+  if (typeof fixed === 'number') return String(fixed);
+  if (typeof perLevel === 'number' && typeof plus === 'number') {
+    const formula = `${String(perLevel)} por nível usado`;
+    return plus > 0 ? `${String(plus)} + ${formula}` : formula;
+  }
+  if (seeText === true) return 'ver texto';
+  return null;
 }
 
 export function kindLabel(kind: string): string {

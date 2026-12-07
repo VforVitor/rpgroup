@@ -105,8 +105,13 @@ async function main() {
   const report = buildEntries(pages, outline, LIVRO_BASICO);
   const byKind = await writeReports(out, report);
   console.log(`Entradas válidas: ${String(report.entries.length)} ${JSON.stringify(byKind)}`);
-  console.log(`Inválidas: ${String(report.invalid.length)}; com menção a chakra: ${String(report.chakraMentions.length)}; rótulos desconhecidos: ${String(report.unknownLabels.length)}`);
+  console.log(`Inválidas: ${String(report.invalid.length)}; chakra para revisar: ${String(report.chakraMentions.length)}; rótulos desconhecidos: ${String(report.unknownLabels.length)}`);
   console.log(`Relatórios em ${out}`);
+
+  if (report.unusedChakraExceptions.length > 0) {
+    // Um caminho errado na lista revisada deixaria uma exceção sem efeito, sem ninguém perceber.
+    throw new Error(`Exceções de chakra com caminho fora do livro: ${report.unusedChakraExceptions.join('; ')}`);
+  }
 
   if (values['dry-run']) return;
   const { saved, stale } = await ingest(report);

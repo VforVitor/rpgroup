@@ -75,8 +75,8 @@ describe('RuleSearch', () => {
     expect(within(first).getByText(/Efeito · Livro Básico, p\. 109/)).toBeTruthy();
     const terms = within(first).getAllByRole('term').map((t) => t.textContent);
     const values = within(first).getAllByRole('definition').map((d) => d.textContent);
-    expect(terms).toEqual(['Nível', 'Pré-requisito', 'Ação', 'Duração']);
-    expect(values).toEqual(['2', 'Espírito 8', 'Movimento', 'Sustentada']);
+    expect(terms).toEqual(['Nível', 'Pré-requisito', 'Ação', 'Duração', 'Custo de Chakra']);
+    expect(values).toEqual(['2', 'Espírito 8', 'Movimento', 'Sustentada', '0']);
     expect(first.querySelectorAll('br')).toHaveLength(1);
     expect(first.textContent).toContain('Primeira linha do texto.');
     expect(first.textContent).toContain('Segunda linha do texto.');
