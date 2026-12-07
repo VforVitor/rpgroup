@@ -44,7 +44,7 @@ const SHEET = {
 };
 
 type Details = { character: { techniques: { id: string; customName: string | null }[]; sheet: unknown } };
-type Changes = { changes: { reason: string; changedBy: string | null; sessionNumber: number | null; change: Record<string, unknown> }[] };
+type Changes = { changes: { reason: string; changedBy: string | null; sessionNumber: number | null; sheetBefore: unknown; sheetAfter: unknown; techniquesAdded: unknown[]; techniquesRemoved: unknown[] }[] };
 
 let ana: string;
 let bruno: string;
@@ -74,21 +74,32 @@ describe('mudanças de personagem com o Supabase local', () => {
     expect(technique).toBeDefined();
 
     const [latest] = ((await (await call('GET', `${KENJI}/changes`, carla)).json()) as Changes).changes;
-    expect(latest).toMatchObject({ reason: 'Aprendeu na sessão 2', changedBy: 'Carla', sessionNumber: 2 });
+    expect(latest).toMatchObject({
+      reason: 'Aprendeu na sessão 2',
+      changedBy: 'Carla',
+      sessionNumber: 2,
+      sheetBefore: null,
+      sheetAfter: null,
+      techniquesAdded: [{ name: 'Canhão', customName: name, powerLevel: 1 }],
+      techniquesRemoved: [],
+    });
 
     const removed = await call('POST', `${KENJI}/changes`, carla, { reason: 'Desfaz o teste', removeTechniqueIds: [technique?.id] });
     expect(removed.status).toBe(201);
     const after = (await (await call('GET', KENJI, carla)).json()) as Details;
     expect(after.character.techniques.map((t) => t.customName)).not.toContain(name);
+    const [undone] = ((await (await call('GET', `${KENJI}/changes`, carla)).json()) as Changes).changes;
+    expect(undone?.techniquesRemoved).toEqual([{ name: 'Canhão', customName: name, powerLevel: 1 }]);
   });
 
   it('o mestre muda a ficha do PC de um jogador; a ficha guardada não tem os totais escritos', async () => {
+    const { character: before } = (await (await call('GET', KENJI, ana)).json()) as Details;
     const res = await call('POST', `${KENJI}/changes`, ana, { reason: 'Correção do mestre', sheet: { ...SHEET, written: { esq: 8 } } });
     expect(res.status).toBe(201);
     const { character } = (await (await call('GET', KENJI, ana)).json()) as Details;
     expect(character.sheet).toEqual(SHEET);
     const [latest] = ((await (await call('GET', `${KENJI}/changes`, bruno)).json()) as Changes).changes;
-    expect(latest).toMatchObject({ reason: 'Correção do mestre', changedBy: 'Ana' });
+    expect(latest).toMatchObject({ reason: 'Correção do mestre', changedBy: 'Ana', sheetBefore: before.sheet, sheetAfter: SHEET, techniquesAdded: [] });
   });
 
   it('regra quebrada não muda nada', async () => {

@@ -71,7 +71,8 @@ const DETAILS: CharacterDetails = {
 };
 const CHANGE: CharacterChange = {
   id: 'd3000000-0000-4000-8000-000000000001', changedAt: '2026-12-07T10:00:00+00:00', changedBy: 'Carla', sessionNumber: 2,
-  reason: 'Pontos da sessão 2', change: { sheetBefore: null, sheetAfter: null, techniquesAdded: [], techniquesRemoved: [] },
+  reason: 'Pontos da sessão 2', sheetBefore: null, sheetAfter: null,
+  techniquesAdded: [{ name: 'Canhão', customName: 'Raijin', powerLevel: 2 }], techniquesRemoved: [],
 };
 const SUMMARY: CharacterSummary = {
   id: CHARACTER_ID, name: 'Kenji', kind: 'pc', visibility: 'public', ownedByMe: true,

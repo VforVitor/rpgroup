@@ -209,6 +209,8 @@ describe('salvar personagem', () => {
     expect(fetchFn).toHaveBeenCalledWith(`${API_URL}/rules/search?q=canhao`, { headers: { Authorization: `Bearer ${TOKEN}` } });
     expect(within(form()).getByLabelText<HTMLInputElement>('Nome do personagem').value).toBe('');
     expect(within(form()).queryByRole('list', { name: 'Técnicas do personagem' })).toBeNull();
+    expect(within(form()).queryByRole('list', { name: 'Entradas encontradas' })).toBeNull();
+    expect(within(form()).getByLabelText<HTMLInputElement>('Buscar técnica no livro').value).toBe('');
     await screen.findByText('Hikaru');
   });
 

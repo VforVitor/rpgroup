@@ -253,3 +253,88 @@ export async function deleteSession(apiUrl: string, accessToken: string, campaig
   const res = await fetchFn(`${sessionsUrl(apiUrl, campaignId)}/${encodeURIComponent(sessionId)}`, { method: 'DELETE', headers: auth(accessToken) });
   if (!res.ok) throw new ApiError(res.status);
 }
+
+const detailsSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  kind: z.enum(['pc', 'npc']),
+  visibility: z.enum(['public', 'gm_only']),
+  ownedByMe: z.boolean(),
+  sheet: z.unknown(),
+  techniques: z.array(
+    z.object({ id: z.uuid(), entryId: z.uuid(), name: z.string(), customName: z.string().nullable(), powerLevel: z.int().nullable() }),
+  ),
+});
+export type CharacterDetails = z.infer<typeof detailsSchema>;
+
+const changedTechniqueSchema = z.object({ name: z.string().nullable(), customName: z.string().nullable(), powerLevel: z.int().nullable() });
+const changeSchema = z.object({
+  id: z.uuid(),
+  changedAt: z.string(),
+  changedBy: z.string().nullable(),
+  sessionNumber: z.int().nullable(),
+  reason: z.string(),
+  sheetBefore: z.unknown(),
+  sheetAfter: z.unknown(),
+  techniquesAdded: z.array(changedTechniqueSchema),
+  techniquesRemoved: z.array(changedTechniqueSchema),
+});
+export type CharacterChange = z.infer<typeof changeSchema>;
+export type ChangedTechnique = z.infer<typeof changedTechniqueSchema>;
+
+const characterUrl = (apiUrl: string, campaignId: string, characterId: string) =>
+  `${charactersUrl(apiUrl, campaignId)}/${encodeURIComponent(characterId)}`;
+
+/** A ficha e as técnicas de um personagem. */
+export async function fetchCharacter(apiUrl: string, accessToken: string, campaignId: string, characterId: string, fetchFn: typeof fetch = fetch): Promise<CharacterDetails> {
+  const res = await fetchFn(characterUrl(apiUrl, campaignId, characterId), { headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+  return z.object({ character: detailsSchema }).parse(await res.json()).character;
+}
+
+/** O histórico de mudanças do personagem, da mais recente para a mais antiga. */
+export async function fetchChanges(apiUrl: string, accessToken: string, campaignId: string, characterId: string, fetchFn: typeof fetch = fetch): Promise<CharacterChange[]> {
+  const res = await fetchFn(`${characterUrl(apiUrl, campaignId, characterId)}/changes`, { headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+  return z.object({ changes: z.array(changeSchema) }).parse(await res.json()).changes;
+}
+
+export type NewChange = {
+  sessionId: string | null;
+  reason: string;
+  sheet?: unknown;
+  addTechniques: NewTechnique[];
+  removeTechniqueIds: string[];
+};
+
+/** Por que a API não aplicou a mudança. */
+export type ChangeFailure =
+  | { error: 'invalid_sheet'; problems: string[] }
+  | { error: 'rules_broken'; violations: { rule: string; message: string }[] }
+  | { error: 'not_found' | 'invalid_change' | 'invalid_session' | 'failed' };
+
+const changeFailureSchema = z.union([
+  z.object({ error: z.literal('invalid_sheet'), problems: z.array(z.string()) }),
+  z.object({ error: z.literal('rules_broken'), violations: z.array(z.object({ rule: z.string(), message: z.string() })) }),
+  z.object({ error: z.enum(['not_found', 'invalid_change', 'invalid_session']) }),
+]);
+
+/** Aplica uma mudança no personagem (ADR-54). Devolve o id da mudança, ou por que a API recusou. */
+export async function applyChange(
+  apiUrl: string,
+  accessToken: string,
+  campaignId: string,
+  characterId: string,
+  change: NewChange,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ id: string } | ChangeFailure> {
+  const res = await fetchFn(`${characterUrl(apiUrl, campaignId, characterId)}/changes`, {
+    method: 'POST',
+    headers: { ...auth(accessToken), 'Content-Type': 'application/json' },
+    body: JSON.stringify(change),
+  });
+  const body: unknown = await res.json().catch(() => null);
+  if (res.ok) return z.object({ id: z.uuid() }).parse(body);
+  const failure = changeFailureSchema.safeParse(body);
+  return failure.success ? failure.data : { error: 'failed' };
+}

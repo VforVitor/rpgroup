@@ -1,33 +1,12 @@
 import { useEffect, useState, type ChangeEvent, type SubmitEvent } from 'react';
-import {
-  deleteCharacter,
-  fetchCharacters,
-  saveCharacter,
-  searchRules,
-  validateSheet,
-  type Character,
-  type RuleEntry,
-  type SaveFailure,
-  type SheetReport,
-  type SheetValidation,
-} from './api.ts';
-import { kindLabel, sheetSummary } from './systems/naruto-sns.ts';
+import { deleteCharacter, fetchCharacters, saveCharacter, validateSheet, type Character, type SaveFailure, type SheetValidation } from './api.ts';
+import { ChangeForm, HistoryView, techniqueLabel } from './CharacterChanges.tsx';
+import { parseSheet, ReportView } from './SheetReport.tsx';
+import { TechniquePicker, toNewTechniques, type PickedTechnique } from './TechniquePicker.tsx';
 
 type Props = { apiUrl: string; accessToken: string; campaignId: string; campaignName: string; isGm: boolean };
 
-type PickedTechnique = { entryId: string; entryName: string; customName: string; powerLevel: string };
-
 type Save = { status: 'idle' } | { status: 'saving' } | { status: 'saved'; name: string } | { status: 'failed'; failure: SaveFailure };
-
-/** O texto da ficha como JSON; undefined quando está em branco, e null quando não é JSON. */
-function parseSheet(text: string): unknown {
-  if (text.trim() === '') return undefined;
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return null;
-  }
-}
 
 /** A mensagem de por que a API não salvou. */
 function failureMessage(failure: SaveFailure): string {
@@ -45,44 +24,17 @@ function failureMessage(failure: SaveFailure): string {
   }
 }
 
-/** O relatório da validação: valores calculados, divergências e regras quebradas. */
-function ReportView({ report }: { report: SheetReport }) {
-  return (
-    <div role="group" aria-label="Relatório da ficha">
-      {sheetSummary(report.computed).map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-      {report.grantedReason !== undefined && <p>Pontos concedidos pelo mestre: {report.grantedReason}</p>}
-      {report.divergences.length === 0 && report.violations.length === 0 && <p>Nenhuma divergência nem regra quebrada.</p>}
-      {report.divergences.length > 0 && (
-        <ul aria-label="Divergências">
-          {report.divergences.map((d) => (
-            <li key={d.label}>
-              {d.label}: {d.written ?? 'sem total'} na ficha, deveria ser {d.expected ?? 'sem total'}
-              {d.note ? ` (${d.note})` : ''}
-            </li>
-          ))}
-        </ul>
-      )}
-      {report.violations.length > 0 && (
-        <ul aria-label="Regras quebradas">
-          {report.violations.map((v) => (
-            <li key={v.message}>{v.message}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 /**
- * Os personagens de uma campanha: a lista, a exclusão e o formulário para salvar um novo, com a
- * ficha validada pelo módulo do sistema e as técnicas escolhidas no livro (ADR-49, ADR-51).
+ * Os personagens de uma campanha: a lista, a exclusão, as mudanças com histórico (ADR-54) e o
+ * formulário para salvar um novo, com a ficha validada pelo módulo do sistema e as técnicas
+ * escolhidas no livro (ADR-49, ADR-51).
  */
 export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName, isGm }: Props) {
   const [characters, setCharacters] = useState<Character[] | null>(null);
   const [listError, setListError] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ id: string; view: 'change' | 'history' } | null>(null);
+  const [changed, setChanged] = useState<string | null>(null);
 
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'pc' | 'npc'>('pc');
@@ -90,8 +42,7 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
   const [sheetText, setSheetText] = useState('');
   const [validation, setValidation] = useState<SheetValidation | 'invalid_json' | 'failed' | null>(null);
   const [techniques, setTechniques] = useState<PickedTechnique[]>([]);
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState<RuleEntry[] | null>(null);
+  const [pickerKey, setPickerKey] = useState(0);
   const [save, setSave] = useState<Save>({ status: 'idle' });
 
   async function reload() {
@@ -130,24 +81,6 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
     }
   }
 
-  async function findTechniques() {
-    const text = query.trim();
-    if (text === '') return;
-    try {
-      setFound(await searchRules(apiUrl, accessToken, text));
-    } catch {
-      setFound([]);
-    }
-  }
-
-  function addTechnique(entry: RuleEntry) {
-    setTechniques((current) => [...current, { entryId: entry.id, entryName: entry.name, customName: '', powerLevel: '' }]);
-  }
-
-  function updateTechnique(index: number, change: Partial<PickedTechnique>) {
-    setTechniques((current) => current.map((t, i) => (i === index ? { ...t, ...change } : t)));
-  }
-
   async function submit() {
     const sheet = parseSheet(sheetText);
     if (sheet === null) {
@@ -160,11 +93,7 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
       kind,
       visibility: kind === 'npc' && hidden ? 'gm_only' : 'public',
       ...(sheet === undefined ? {} : { sheet }),
-      techniques: techniques.map((t) => ({
-        entryId: t.entryId,
-        ...(t.customName.trim() === '' ? {} : { customName: t.customName.trim() }),
-        ...(t.powerLevel === '' ? {} : { powerLevel: Number(t.powerLevel) }),
-      })),
+      techniques: toNewTechniques(techniques),
     }).catch((): SaveFailure => ({ error: 'failed' }));
     if ('error' in result) {
       setSave({ status: 'failed', failure: result });
@@ -175,8 +104,7 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
     setSheetText('');
     setValidation(null);
     setTechniques([]);
-    setFound(null);
-    setQuery('');
+    setPickerKey((k) => k + 1);
     await reload().catch(() => { setListError(true); });
   }
 
@@ -184,6 +112,17 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
     event.preventDefault();
     if (name.trim() === '' || save.status === 'saving') return;
     void submit();
+  }
+
+  function toggle(id: string, view: 'change' | 'history') {
+    setChanged(null);
+    setOpen((current) => (current?.id === id && current.view === view ? null : { id, view }));
+  }
+
+  async function onChanged(character: Character) {
+    setOpen(null);
+    setChanged(character.name);
+    await reload().catch(() => { setListError(true); });
   }
 
   async function remove(characterId: string) {
@@ -199,6 +138,7 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
   return (
     <div role="group" aria-label={`Personagens de ${campaignName}`}>
       {listError && <p role="alert">Não foi possível carregar ou alterar os personagens.</p>}
+      {changed !== null && <p role="status">Mudança em “{changed}” salva.</p>}
       {characters && characters.length === 0 && <p>Nenhum personagem nesta campanha ainda.</p>}
       {characters && characters.length > 0 && (
         <ul aria-label="Personagens">
@@ -208,8 +148,19 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
               {c.visibility === 'gm_only' ? ' · oculto' : ''}
               {c.techniques.length > 0 &&
                 ` · ${c.techniques
-                  .map((t) => `${t.customName ?? t.name}${t.customName ? ` (${t.name})` : ''}${t.powerLevel === null ? '' : `, nível ${String(t.powerLevel)}`}`)
+                  .map(techniqueLabel)
                   .join('; ')}`}
+              {(c.ownedByMe || isGm) && (
+                <>
+                  {' '}
+                  <button type="button" aria-expanded={open?.id === c.id && open.view === 'change'} onClick={() => { toggle(c.id, 'change'); }}>
+                    Mudar ficha
+                  </button>
+                </>
+              )}{' '}
+              <button type="button" aria-expanded={open?.id === c.id && open.view === 'history'} onClick={() => { toggle(c.id, 'history'); }}>
+                Histórico
+              </button>
               {(c.ownedByMe || isGm) &&
                 (confirming === c.id ? (
                   <>
@@ -223,6 +174,20 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
                     <button type="button" onClick={() => { setConfirming(c.id); }}>Excluir</button>
                   </>
                 ))}
+              {open?.id === c.id && open.view === 'change' && (
+                <ChangeForm
+                  apiUrl={apiUrl}
+                  accessToken={accessToken}
+                  campaignId={campaignId}
+                  characterId={c.id}
+                  characterName={c.name}
+                  onSaved={() => void onChanged(c)}
+                  onCancel={() => { setOpen(null); }}
+                />
+              )}
+              {open?.id === c.id && open.view === 'history' && (
+                <HistoryView apiUrl={apiUrl} accessToken={accessToken} campaignId={campaignId} characterId={c.id} characterName={c.name} />
+              )}
             </li>
           ))}
         </ul>
@@ -269,54 +234,7 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
         )}
         {typeof validation === 'object' && validation !== null && validation.ok && <ReportView report={validation.report} />}
 
-        <fieldset>
-          <legend>Técnicas</legend>
-          <label>
-            Buscar técnica no livro
-            <input
-              type="search"
-              maxLength={100}
-              value={query}
-              onChange={(e) => { setQuery(e.target.value); }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  void findTechniques();
-                }
-              }}
-            />
-          </label>
-          <button type="button" onClick={() => void findTechniques()}>Buscar técnica</button>
-          {found && found.length === 0 && <p>Nenhuma entrada encontrada.</p>}
-          {found && found.length > 0 && (
-            <ul aria-label="Entradas encontradas">
-              {found.map((entry) => (
-                <li key={entry.id}>
-                  {entry.name} · {kindLabel(entry.kind)} · {entry.source}{' '}
-                  <button type="button" onClick={() => { addTechnique(entry); }}>Adicionar</button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {techniques.length > 0 && (
-            <ul aria-label="Técnicas do personagem">
-              {techniques.map((t, index) => (
-                <li key={`${t.entryId}-${String(index)}`}>
-                  {t.entryName}{' '}
-                  <label>
-                    Nome personalizado
-                    <input type="text" maxLength={120} value={t.customName} onChange={(e) => { updateTechnique(index, { customName: e.target.value }); }} />
-                  </label>
-                  <label>
-                    Nível do poder
-                    <input type="number" min={1} max={20} value={t.powerLevel} onChange={(e) => { updateTechnique(index, { powerLevel: e.target.value }); }} />
-                  </label>
-                  <button type="button" onClick={() => { setTechniques((current) => current.filter((_, i) => i !== index)); }}>Remover</button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </fieldset>
+        <TechniquePicker key={pickerKey} apiUrl={apiUrl} accessToken={accessToken} legend="Técnicas" picked={techniques} onChange={setTechniques} />
 
         <button type="submit" disabled={save.status === 'saving'}>Salvar personagem</button>
         {save.status === 'saved' && <p role="status">Personagem “{save.name}” salvo.</p>}
