@@ -346,6 +346,7 @@ Esta matriz é a especificação das políticas de RLS e a base dos testes de pe
 | `profiles` | O próprio e os de quem divide uma campanha com ele | Idem | O próprio usuário; criado no cadastro |
 | `rulesets` | Todos | Todos | Só migrações e o script de ingestão |
 | `campaigns`, `campaign_members` | Campanhas das quais é membro | Idem | Qualquer usuário cria uma campanha e vira o mestre dela (ADR-43); depois, só o mestre. A campanha nunca fica sem mestre |
+| `campaign_invites` | Nada | Os da campanha, sem o código | Mestre gera (o código aparece uma vez) e revoga; quem tem o código entra como jogador (ADR-50) |
 | `sessions` | Todas da campanha | Todas da campanha | Mestre |
 | `session_summaries` | Só aprovados | Todos | Mestre |
 | `rule_entries`, `rule_chunks` | Do sistema de regras das suas campanhas | Idem | Só o script de ingestão |
