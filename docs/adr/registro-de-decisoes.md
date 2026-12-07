@@ -588,7 +588,7 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 
 ### ADR-47 — Personagens e técnicas só são criados e apagados antes das mudanças aprovadas
 
-**Status:** Aceita. Vale até a Fase 3, que traz as mudanças aprovadas (`character_changes`).
+**Status:** Aceita. Vale até a Fase 3, que traz as mudanças aprovadas (`character_changes`). Ampliada pelo ADR-49: o jogador também cria e apaga o próprio PC.
 
 **Decisão:** na Fase 2, o mestre cria personagens e técnicas e apaga personagens; as técnicas saem junto com o personagem. Ninguém edita um personagem nem uma técnica, e ninguém apaga uma técnica sozinha. O jogador não escreve nada. Quando a Fase 3 trouxer as mudanças aprovadas, uma nova migração troca a criação direta de técnicas pelo fluxo de aprovação.
 
@@ -597,6 +597,16 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 **Alternativa descartada:** edição direta pelo mestre na Fase 2, retirada na Fase 3. Mais simples de usar, mas contradiz a matriz durante uma fase inteira e deixa um histórico de mudanças sem registro.
 
 **Custo aceito:** corrigir uma técnica errada exige apagar e recriar o personagem inteiro, o que só é tolerável enquanto as fichas são poucas e convertidas uma vez.
+
+### ADR-49 — O jogador cria o próprio PC
+
+**Status:** Aceita. Amplia o ADR-47.
+
+**Decisão:** além do mestre, o jogador cria e apaga o próprio PC numa campanha de que participa, e cria as técnicas dele. Só PC, sempre com ele mesmo como dono; um PC é sempre público. O jogador não cria NPC, não cria PC para outra pessoa e não mexe no PC de outro jogador. A regra do ADR-47 continua: ninguém edita personagem nem técnica, e uma técnica só sai junto com o personagem. O mestre continua podendo criar o PC de um jogador, e o jogador cria as técnicas nele.
+
+**Motivo:** cada jogador conhece e mantém a própria ficha; depender do mestre para cadastrar todos os PCs atrasaria a conversão das fichas da mesa (decisão do dono do projeto). O mestre continua vendo tudo o que os jogadores criam, e a validação da ficha aponta o que não bate com o livro.
+
+**Custo aceito:** os pontos concedidos pelo mestre (`grantedPoints` da ficha) são escritos por quem cria o personagem, inclusive o jogador. Até as mudanças aprovadas da Fase 3, o mestre confere esses pontos lendo a ficha.
 
 ## Custo de chakra
 
