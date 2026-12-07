@@ -3,7 +3,15 @@ import { cachedJwks } from './auth.ts';
 import { supabaseCreateCampaign, supabaseListCampaigns, supabaseListRulesets } from './campaigns.ts';
 import type { Env } from './env.ts';
 import { supabaseCreateInvite, supabaseJoinCampaign, supabaseListInvites, supabaseRevokeInvite } from './invites.ts';
-import { supabaseCreateCharacter, supabaseDeleteCharacter, supabaseGetCampaignRuleset, supabaseListCharacters } from './characters.ts';
+import {
+  supabaseApplyChange,
+  supabaseCreateCharacter,
+  supabaseDeleteCharacter,
+  supabaseGetCampaignRuleset,
+  supabaseGetCharacter,
+  supabaseListChanges,
+  supabaseListCharacters,
+} from './characters.ts';
 import { createOriginMatcher } from './origins.ts';
 import { supabaseCreateSession, supabaseDeleteSession, supabaseListSessions } from './sessions.ts';
 import { supabaseGetOwnProfile } from './profiles.ts';
@@ -32,6 +40,9 @@ export function createAppFromEnv(env: Env) {
     createCharacter: supabaseCreateCharacter(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     listCharacters: supabaseListCharacters(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     deleteCharacter: supabaseDeleteCharacter(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    getCharacter: supabaseGetCharacter(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    applyChange: supabaseApplyChange(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    listChanges: supabaseListChanges(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     listSessions: supabaseListSessions(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     createSession: supabaseCreateSession(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     deleteSession: supabaseDeleteSession(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),

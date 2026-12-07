@@ -5,7 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import { requireUser, type AuthVariables } from './auth.ts';
 import type { CreateCampaign, ListCampaigns, ListRulesets } from './campaigns.ts';
 import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from './invites.ts';
-import type { CreateCharacter, DeleteCharacter, GetCampaignRuleset, ListCharacters } from './characters.ts';
+import type { ApplyChange, CreateCharacter, DeleteCharacter, GetCampaignRuleset, GetCharacter, ListChanges, ListCharacters } from './characters.ts';
 import type { CreateSession, DeleteSession, ListSessions } from './sessions.ts';
 import { systemFor } from './systems/index.ts';
 import type { GetOwnProfile } from './profiles.ts';
@@ -31,6 +31,9 @@ export type AppDeps = {
   createCharacter: CreateCharacter;
   listCharacters: ListCharacters;
   deleteCharacter: DeleteCharacter;
+  getCharacter: GetCharacter;
+  applyChange: ApplyChange;
+  listChanges: ListChanges;
   listSessions: ListSessions;
   createSession: CreateSession;
   deleteSession: DeleteSession;
@@ -76,6 +79,20 @@ const characterBody = z
   })
   .refine((c) => c.kind === 'npc' || c.visibility === 'public')
   .refine((c) => c.kind === 'npc' || (c.sheet !== undefined && c.sheet !== null));
+
+/**
+ * Uma mudança no personagem (ADR-54): a ficha nova inteira, as técnicas que entram e as que saem.
+ * O motivo é obrigatório; a sessão, opcional. Uma mudança precisa mudar alguma coisa.
+ */
+const changeBody = z
+  .strictObject({
+    sessionId: id.nullable().default(null),
+    reason: z.string().trim().min(1).max(500),
+    sheet: z.unknown().optional(),
+    addTechniques: z.array(techniqueBody).max(100).default([]),
+    removeTechniqueIds: z.array(id).max(100).default([]),
+  })
+  .refine((c) => (c.sheet !== undefined && c.sheet !== null) || c.addTechniques.length > 0 || c.removeTechniqueIds.length > 0);
 
 /** Ficha e técnicas de um personagem cabem com folga em 64 KB. */
 const MAX_CHARACTER_BYTES = 64 * 1024;
@@ -233,6 +250,58 @@ export function createApp(deps: AppDeps) {
       techniques,
     });
     if ('error' in result) return c.json({ error: result.error }, result.error === 'forbidden' ? 403 : 400);
+    return c.json(result, 201);
+  });
+
+  app.get('/campaigns/:campaignId/characters/:characterId', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const characterId = id.safeParse(c.req.param('characterId'));
+    if (!campaignId.success || !characterId.success) return c.json({ error: 'not_found' }, 404);
+    const character = await deps.getCharacter(c.get('user'), campaignId.data, characterId.data);
+    return character ? c.json({ character }) : c.json({ error: 'not_found' }, 404);
+  });
+
+  app.get('/campaigns/:campaignId/characters/:characterId/changes', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const characterId = id.safeParse(c.req.param('characterId'));
+    if (!campaignId.success || !characterId.success) return c.json({ error: 'not_found' }, 404);
+    return c.json({ changes: await deps.listChanges(c.get('user'), campaignId.data, characterId.data) });
+  });
+
+  // O jogador aplica a mudança no próprio personagem, sem aprovação (ADR-54). A ficha nova passa
+  // pelo módulo do sistema, e uma regra quebrada impede a mudança, como ao salvar (ADR-51).
+  app.post('/campaigns/:campaignId/characters/:characterId/changes', auth, limitCharacter, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const characterId = id.safeParse(c.req.param('characterId'));
+    if (!campaignId.success || !characterId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    if (!read.ok) return c.json({ error: 'invalid_body' }, 400);
+    const input = changeBody.safeParse(read.body);
+    if (!input.success) return c.json({ error: 'invalid_body' }, 400);
+    const user = c.get('user');
+    const ruleset = await deps.getCampaignRuleset(user, campaignId.data);
+    if (ruleset === null) return c.json({ error: 'not_found' }, 404);
+    const system = systemFor(ruleset);
+    if (!system) return c.json({ error: 'unsupported_ruleset' }, 422);
+
+    let sheet: unknown = null;
+    if (input.data.sheet !== undefined && input.data.sheet !== null) {
+      const validation = system.validateSheet(input.data.sheet);
+      if (!validation.ok) return c.json({ error: 'invalid_sheet', problems: validation.problems }, 400);
+      if (validation.report.violations.length > 0) {
+        return c.json({ error: 'rules_broken', violations: validation.report.violations }, 422);
+      }
+      sheet = validation.stored;
+    }
+
+    const result = await deps.applyChange(user, characterId.data, {
+      sessionId: input.data.sessionId,
+      reason: input.data.reason,
+      sheet,
+      addTechniques: input.data.addTechniques,
+      removeTechniqueIds: input.data.removeTechniqueIds,
+    });
+    if ('error' in result) return c.json({ error: result.error }, result.error === 'not_found' ? 404 : 400);
     return c.json(result, 201);
   });
 

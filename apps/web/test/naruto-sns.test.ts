@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayFields } from '../src/systems/naruto-sns.ts';
+import { displayFields, sheetSummary } from '../src/systems/naruto-sns.ts';
 
 const cost = (chakraCost: unknown) => displayFields({ chakraCost }).find((f) => f.label === 'Custo de Chakra')?.value;
 
@@ -32,5 +32,15 @@ describe('displayFields: custo de chakra (ADR-29)', () => {
       'Duração',
       'Custo de Chakra',
     ]);
+  });
+});
+
+describe('sheetSummary', () => {
+  it('mostra os pontos de poder disponíveis quando a API manda', () => {
+    const points = { attributes: { spent: 14, available: 14 }, skills: { spent: 8, available: 8 } };
+    expect(sheetSummary({ points })[2]).toBe('Pontos: atributos 14/14 · perícias 8/8');
+    expect(sheetSummary({ points: { ...points, powers: { available: 6, granted: 2 } } })[2]).toBe(
+      'Pontos: atributos 14/14 · perícias 8/8 · poder 6 disponíveis',
+    );
   });
 });

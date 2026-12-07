@@ -15,7 +15,7 @@ describe('formatSheetResult', () => {
     expect(formatSheetResult(validateSheet(SHEET))).toEqual([
       'Vitalidade 33, Chakra 16, Iniciativa 5',
       'CC 3 (Acuidade 7), CD 8, ESQ 8, LM 1',
-      'Pontos: atributos 12/12, perícias 3/8',
+      'Pontos: atributos 12/12, perícias 3/8, poder 4 disponíveis',
       'Nenhuma divergência nem regra quebrada.',
     ]);
   });
@@ -32,10 +32,10 @@ describe('formatSheetResult', () => {
   });
 
   it('mostra os pontos concedidos pelo mestre e o motivo', () => {
-    const sheet = { ...SHEET, grantedPoints: { attributes: 2, reason: 'sessão 1' } };
+    const sheet = { ...SHEET, grantedPoints: { attributes: 2, powers: 1, reason: 'sessão 1' } };
     expect(formatSheetResult(validateSheet(sheet)).slice(2, 4)).toEqual([
-      'Pontos: atributos 12/14, perícias 3/8',
-      'Concedidos pelo mestre: 2 de atributo e 0 de perícia (sessão 1)',
+      'Pontos: atributos 12/14, perícias 3/8, poder 5 disponíveis',
+      'Concedidos pelo mestre: 2 de atributo, 0 de perícia e 1 de poder (sessão 1)',
     ]);
   });
 

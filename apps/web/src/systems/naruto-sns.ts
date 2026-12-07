@@ -76,10 +76,11 @@ const num = (value: unknown) => (typeof value === 'number' ? String(value) : '?'
 export function sheetSummary(computed: Record<string, unknown>): string[] {
   const combat = (computed.combat ?? {}) as Record<string, unknown>;
   const points = (computed.points ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  const powers = typeof points.powers?.available === 'number' ? ` · poder ${String(points.powers.available)} disponíveis` : '';
   const acuidade = typeof combat.ccAcuidade === 'number' ? ` (Acuidade ${String(combat.ccAcuidade)})` : '';
   return [
     `Vitalidade ${num(computed.vitality)} · Chakra ${num(computed.chakra)} · Iniciativa ${num(computed.initiative)}`,
     `CC ${num(combat.cc)}${acuidade} · CD ${num(combat.cd)} · ESQ ${num(combat.esq)} · LM ${num(combat.lm)}`,
-    `Pontos: atributos ${num(points.attributes?.spent)}/${num(points.attributes?.available)} · perícias ${num(points.skills?.spent)}/${num(points.skills?.available)}`,
+    `Pontos: atributos ${num(points.attributes?.spent)}/${num(points.attributes?.available)} · perícias ${num(points.skills?.spent)}/${num(points.skills?.available)}${powers}`,
   ];
 }

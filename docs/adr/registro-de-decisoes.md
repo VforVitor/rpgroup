@@ -715,6 +715,8 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 
 **Alternativa descartada:** o jogador propõe e o mestre aprova cada mudança, como previa a matriz. Mais controle, mas um trabalho que o mestre da mesa não faz hoje.
 
+**Implementação:** a função `public.apply_character_change` aplica a mudança e grava o histórico numa transação. Ela é `security definer`, como a `create_campaign` (ADR-43), porque escreve onde quem chama não escreve direto: depois da criação, ninguém tem update em `characters` nem delete em `character_techniques`, então o banco garante que toda mudança fica no histórico. A função confere a permissão da matriz (o mestre em qualquer personagem, o jogador no próprio PC) e dá o mesmo erro para quem não pode e para um personagem que não existe. O motivo é obrigatório. A ficha chega já validada pelo módulo na API (ADR-51).
+
 **Custo aceito:** o jogador registra os pontos concedidos pelo mestre, e o app não tem como saber se o mestre concedeu mesmo. O histórico, com o motivo de cada mudança, é o que permite ao mestre conferir. O que o LLM propõe continua precisando da aprovação do mestre (CLAUDE.md): esta decisão vale para mudanças feitas por uma pessoa, não pela extração.
 
 ## Adiado e em aberto
