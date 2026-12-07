@@ -8,7 +8,8 @@
       "power": 9,
       "effect": 49
     },
-    "invalid": 0
+    "invalid": 0,
+    "chakraReview": 25
   },
   "entries": [
     {
@@ -126,7 +127,10 @@
         "range": "Pessoal",
         "target": "Arma ou compartimento com projéteis",
         "damage": "ver texto",
-        "duration": "Sustentada"
+        "duration": "Sustentada",
+        "chakraCost": {
+          "fixed": 3
+        }
       },
       "bodyLines": 31,
       "bodySha256": "d1660fd14bd70221790ea797f463b8de88de039cbc143ad043b86d340e309f3a"
@@ -205,5 +209,72 @@
       "bodyLines": 27,
       "bodySha256": "127a5706aa871ab26fa9d8f3557e31e7506a5905e017321da82495a8216056f3"
     }
-  ]
+  ],
+  "chakra": {
+    "Poderes > Descrições dos Poderes Comuns > Ninpou (Arte Ninja) > Efeitos de Nível 2 > Criar Arma": {
+      "seeText": true
+    },
+    "Poderes > Descrições dos Poderes Comuns > Ninpou (Arte Ninja) > Efeitos de Nível 4 > Energizar": {
+      "fixed": 3
+    },
+    "Poderes > Descrições dos Poderes Comuns > Katon (Elemento Fogo) > Efeitos de Nível 5 > Inflamável": {
+      "seeText": true
+    },
+    "Poderes > Descrições dos Poderes Comuns > Raiton (Elemento Trovão) > Efeitos de Nível 4 > Arma Elétrica": {
+      "seeText": true
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos de Armazenamento > Nível 1: Selo de Armazenamento": {
+      "seeText": true
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos de Armazenamento > Nível 2: Selo de Armazenamento Maior": {
+      "seeText": true
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos Avançados > Nível 3: Misshi (Mensageiro)": {
+      "fixed": 3
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos Avançados > Nível 4: Bakudan (Bomba)": {
+      "seeText": true
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos Avançados > Nível 5: Gensou no In (Selo de Ilusão)": {
+      "fixed": 5
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos Avançados > Nível 6: Ninjutsu no Wana (Armadilha de Ninjutsu)": {
+      "seeText": true
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos Avançados > Nível 7: Chakra no Souin - (Selo de Contenção de Chakra)": {
+      "seeText": true
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos Avançados > Nível 8: Kekkai no In (Barreira de Selo)": {
+      "fixed": 8
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos Épicos > Nível 8: Shishou Fuuin (Selo dos Quatro Símbolos)": {
+      "fixed": 16
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos Épicos > Nível 9: Keiyaku Fuuin (Selo Anticontrato)": {
+      "fixed": 8
+    },
+    "Poderes > Descrições dos Poderes Comuns > Fuuinjutsu (Selamento) > Selos Épicos > Nível 10: Shiki Fuujin - (Selamento do Demônio da Morte)": {
+      "fixed": 10
+    },
+    "Poderes > Descrições dos Poderes Comuns > Iryou Ninjutsu (Ninjutsu Médico) > In'yu Shōmetsu (Recuperação Secreta de Ferimentos)": {
+      "seeText": true
+    },
+    "Poderes > Descrições dos Poderes Comuns > Rasengan (Explosão Espiral) > Rasengan Básico": {
+      "perLevel": 1,
+      "plus": 0
+    },
+    "Poderes > Descrições dos Poderes Comuns > Rasengan (Explosão Espiral) > Rasengan Completo": {
+      "perLevel": 1,
+      "plus": 0
+    },
+    "Poderes > Descrições dos Poderes Comuns > Rasengan (Explosão Espiral) > Oodama Rasengan": {
+      "perLevel": 1,
+      "plus": 0
+    },
+    "Poderes > Descrições dos Poderes Comuns > Rasengan (Explosão Espiral) > Rasengan Elemental": {
+      "perLevel": 1,
+      "plus": 2
+    },
+    "Poderes > Descrições dos Poderes Comuns > Raiton (Elemento Trovão) > Efeitos de Nível 6 > Descarga": null
+  }
 }

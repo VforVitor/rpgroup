@@ -14,6 +14,8 @@ const FIELD_LABELS: Partial<Record<EntryKind, Record<string, string>>> = {
     'área de efeito': 'area',
     dano: 'damage',
     duração: 'duration',
+    // Vira o custo próprio da entrada em build.ts (ADR-29).
+    'custo de chakra': 'chakraCost',
   },
   aptitude: {
     'pré-requisito': 'prerequisite',

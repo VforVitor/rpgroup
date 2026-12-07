@@ -104,3 +104,69 @@ describe('planUpsert', () => {
     expect(plan.map((group) => group.map((e) => e.depth))).toEqual([[0, 0], [1], [2], [3], [4]]);
   });
 });
+
+describe('custo de chakra (ADR-29)', () => {
+  const LAMINA = [...POW, 'Raiton', 'Efeitos de Nível 2', 'Lâmina'].join(' > ');
+
+  // O mesmo livro de mentira, com o rótulo "Custo de Chakra" na Lâmina e uma regra que fala de chakra.
+  function bookWithCost(cost: string | null) {
+    const label = cost === null ? [] : [item(LEFT, 270, 'Custo de Chakra:', true), item(LEFT + 90, 270, cost)];
+    return [
+      page(5, [
+        item(LEFT, 500, 'RAITON', true),
+        item(LEFT, 485, 'Poder de raios de teste.'),
+        item(LEFT, 400, 'EFEITOS DE NÍVEL 2', true),
+        item(LEFT, 300, 'LÂMINA', true),
+        item(LEFT, 285, 'Ação:', true),
+        item(LEFT + 40, 285, 'Movimento'),
+        ...label,
+        item(LEFT, 240, 'Concentra chakra na mão.'),
+      ]),
+      page(6, [item(LEFT, 500, 'REGRA FINAL', true), item(LEFT, 485, 'O chakra recupera com descanso.')]),
+    ];
+  }
+  const lamina = (report: ReturnType<typeof buildEntries>) => report.entries.find((e) => e.sourcePath === LAMINA);
+
+  it('o rótulo vira o custo próprio, e a entrada sai da lista de revisão', () => {
+    const report = buildEntries(bookWithCost('3'), outline, OPTIONS);
+    expect(lamina(report)?.data).toEqual({ level: 2, action: 'Movimento', chakraCost: { fixed: 3 } });
+    expect(report.chakraMentions).toEqual([]);
+    expect(report.unknownLabels).toEqual([]);
+  });
+
+  it('fórmulas e custos que dependem do texto também vêm do rótulo', () => {
+    expect(lamina(buildEntries(bookWithCost('2 +1 por nível do poder'), outline, OPTIONS))?.data.chakraCost).toEqual({ perLevel: 1, plus: 2 });
+    expect(lamina(buildEntries(bookWithCost('ver texto'), outline, OPTIONS))?.data.chakraCost).toEqual({ seeText: true });
+  });
+
+  it('"padrão do poder" não cria exceção, e a entrada também não precisa de revisão', () => {
+    const report = buildEntries(bookWithCost('padrão do poder'), outline, OPTIONS);
+    expect(lamina(report)?.data).toEqual({ level: 2, action: 'Movimento' });
+    expect(report.chakraMentions).toEqual([]);
+  });
+
+  it('sem rótulo, a técnica que fala de chakra vai para a revisão; a regra geral não', () => {
+    const report = buildEntries(bookWithCost(null), outline, OPTIONS);
+    expect(report.chakraMentions).toEqual([{ sourcePath: LAMINA, page: 5 }]);
+  });
+
+  it('a lista revisada vale mais que o rótulo e tira a entrada da revisão', () => {
+    const withLabel = buildEntries(bookWithCost('ver texto'), outline, { ...OPTIONS, chakraExceptions: { [LAMINA]: { fixed: 2 } } });
+    expect(lamina(withLabel)?.data.chakraCost).toEqual({ fixed: 2 });
+
+    const withoutLabel = buildEntries(bookWithCost(null), outline, { ...OPTIONS, chakraExceptions: { [LAMINA]: { fixed: 0 } } });
+    expect(lamina(withoutLabel)?.data.chakraCost).toEqual({ fixed: 0 });
+    expect(withoutLabel.chakraMentions).toEqual([]);
+    expect(withoutLabel.unusedChakraExceptions).toEqual([]);
+  });
+
+  it('aponta os caminhos da lista revisada que não existem no livro', () => {
+    const report = buildEntries(bookWithCost(null), outline, { ...OPTIONS, chakraExceptions: { 'Poderes > Não Existe': { fixed: 1 } } });
+    expect(report.unusedChakraExceptions).toEqual(['Poderes > Não Existe']);
+  });
+
+  it('uma exceção revisada que o schema do tipo não aceita vai para as inválidas', () => {
+    const report = buildEntries(bookWithCost(null), outline, { ...OPTIONS, chakraExceptions: { 'Regra Final': { fixed: 1 } } });
+    expect(report.invalid.map((i) => i.sourcePath)).toEqual(['Regra Final']);
+  });
+});

@@ -34,8 +34,8 @@ describe('extractFields', () => {
       line(470, 'mais um pouco'),
     ];
     expect(extractFields('effect', lines)).toEqual({
-      fields: { damage: 'ver texto', action: 'Completa', range: '5m e mais um pouco' },
-      unknownLabels: ['Custo de Chakra'],
+      fields: { damage: 'ver texto', chakraCost: '3', action: 'Completa', range: '5m e mais um pouco' },
+      unknownLabels: [],
     });
   });
 
@@ -45,8 +45,8 @@ describe('extractFields', () => {
   });
 
   it('relata rótulos desconhecidos, mas não os que abrem parágrafos do texto', () => {
-    const lines = [line(500, ['Custo de Chakra:'], ' metade'), line(470, ['Benefício'], ': algo'), line(440, ['Normal:'], ' algo')];
-    expect(extractFields('effect', lines)).toEqual({ fields: {}, unknownLabels: ['Custo de Chakra'] });
+    const lines = [line(500, ['Selos de Mão:'], ' Tigre'), line(470, ['Benefício'], ': algo'), line(440, ['Normal:'], ' algo')];
+    expect(extractFields('effect', lines)).toEqual({ fields: {}, unknownLabels: ['Selos de Mão'] });
   });
 
   it('ignora negrito sem dois-pontos e fica com a primeira ocorrência', () => {

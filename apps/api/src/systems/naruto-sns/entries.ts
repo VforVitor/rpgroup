@@ -11,10 +11,18 @@ const text = z.string().trim().min(1);
 const level = z.int().min(1);
 
 /**
- * Custo de chakra próprio, só para entradas que fogem da regra geral (ADR-29).
- * `fixed: 0` cobre técnicas sem custo, como o Hachimon Tonkou (Livro Básico, p. 86).
+ * Custo de chakra próprio, só para entradas que fogem da regra geral (ADR-29). Três formas:
+ * - `fixed`: um valor fixo. `fixed: 0` cobre técnicas sem custo, como o Hachimon Tonkou
+ *   (Livro Básico, p. 86).
+ * - `perLevel` e `plus`: uma fórmula pelo nível usado, como o Rasengan Elemental,
+ *   "2 +1 por nível do poder" (p. 123). O "nível do poder" das fórmulas é o nível usado na ação.
+ * - `seeText`: o custo depende do texto do livro e não é calculado; quem usa lê a entrada.
  */
-export const chakraOverrideSchema = z.strictObject({ fixed: z.int().min(0) });
+export const chakraOverrideSchema = z.union([
+  z.strictObject({ fixed: z.int().min(0) }),
+  z.strictObject({ perLevel: z.int().min(1), plus: z.int().min(0) }),
+  z.strictObject({ seeText: z.literal(true) }),
+]);
 export type ChakraOverride = z.infer<typeof chakraOverrideSchema>;
 
 const powerData = z.strictObject({

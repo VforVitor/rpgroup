@@ -1,5 +1,6 @@
+import { chakraOverrideFromLabel } from '../../src/systems/naruto-sns/chakra.ts';
 import { parseEntryData } from '../../src/systems/naruto-sns/entries.ts';
-import type { EntryKind } from '../../src/systems/naruto-sns/entries.ts';
+import type { ChakraOverride, EntryKind } from '../../src/systems/naruto-sns/entries.ts';
 import { classify } from './classify.ts';
 import { extractFields } from './fields.ts';
 import { flattenOutline, sortByReadingOrder } from './outline.ts';
@@ -26,18 +27,29 @@ export type InvalidEntry = { sourcePath: string; page: number; problems: string[
 export type BuildReport = {
   entries: BuiltEntry[];
   invalid: InvalidEntry[];
-  /** Entradas cujo texto fala de chakra: revisão manual do custo (ADR-29). */
+  /**
+   * Poderes, efeitos e aptidões cujo texto fala de chakra e que não têm custo próprio, nem pelo
+   * rótulo "Custo de Chakra" nem pela lista revisada: revisão manual do custo (ADR-29). As regras
+   * gerais ficam de fora, porque explicam o chakra sem ser técnicas com custo.
+   */
   chakraMentions: { sourcePath: string; page: number }[];
   /** Rótulos em negrito que o script não conhece, para decidir se viram campos. */
   unknownLabels: { sourcePath: string; label: string }[];
+  /** Caminhos da lista revisada de exceções que não existem no livro: erro na lista. */
+  unusedChakraExceptions: string[];
 };
 
-export type BuildOptions = LayoutOptions & { book: string };
+export type BuildOptions = LayoutOptions & {
+  book: string;
+  /** Custos de chakra revisados à mão, por caminho; valem mais que o rótulo do livro. */
+  chakraExceptions?: Readonly<Record<string, ChakraOverride>>;
+};
 
 export function buildEntries(pages: Page[], outline: OutlineNode[], options: BuildOptions): BuildReport {
   const lines = pages.flatMap((page) => toLines(page, options));
   const ordered = sortByReadingOrder(flattenOutline(outline, options.splitX));
-  const report: BuildReport = { entries: [], invalid: [], chakraMentions: [], unknownLabels: [] };
+  const report: BuildReport = { entries: [], invalid: [], chakraMentions: [], unknownLabels: [], unusedChakraExceptions: [] };
+  const exceptions = options.chakraExceptions ?? {};
   const seen = new Set<string>();
 
   ordered.forEach((entry, index) => {
@@ -54,14 +66,19 @@ export function buildEntries(pages: Page[], outline: OutlineNode[], options: Bui
     const { fields, unknownLabels } = extractFields(kind, own);
     for (const label of unknownLabels) report.unknownLabels.push({ sourcePath, label });
 
-    const parsed = parseEntryData(kind, { ...classified, ...fields });
+    // O rótulo "Custo de Chakra" vem como texto e vira o custo próprio da entrada (ADR-29).
+    const { chakraCost: chakraLabel, ...rest } = fields;
+    const reviewed = Object.hasOwn(exceptions, sourcePath) ? exceptions[sourcePath] : undefined;
+    const chakra = reviewed ?? (chakraLabel === undefined ? null : chakraOverrideFromLabel(chakraLabel));
+    const parsed = parseEntryData(kind, { ...classified, ...rest, ...(chakra ? { chakraCost: chakra } : {}) });
     if (!parsed.ok) {
       report.invalid.push({ sourcePath, page, problems: parsed.problems });
       return;
     }
     // Compara com o título do sumário, não com o nome: "Potencializar [Meta]" vira só "Potencializar".
     const body = bodyText(own, entry.path.at(-1) ?? name);
-    if (/chakra/i.test(body)) report.chakraMentions.push({ sourcePath, page });
+    const hasOwnCost = chakraLabel !== undefined || reviewed !== undefined;
+    if (kind !== 'rule' && !hasOwnCost && /chakra/i.test(body)) report.chakraMentions.push({ sourcePath, page });
 
     report.entries.push({
       sourcePath,
@@ -75,6 +92,8 @@ export function buildEntries(pages: Page[], outline: OutlineNode[], options: Bui
       body,
     });
   });
+
+  report.unusedChakraExceptions = Object.keys(exceptions).filter((path) => !seen.has(path));
 
   // Uma entrada cujo pai ficou de fora não tem onde se pendurar; nem os filhos dela.
   for (;;) {
