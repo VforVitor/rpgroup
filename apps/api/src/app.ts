@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { requireUser, type AuthVariables } from './auth.ts';
 import type { CreateCampaign, ListCampaigns, ListRulesets } from './campaigns.ts';
+import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from './invites.ts';
 import type { CreateCharacter, DeleteCharacter, GetCampaignRuleset, ListCharacters } from './characters.ts';
 import { systemFor } from './systems/index.ts';
 import type { GetOwnProfile } from './profiles.ts';
@@ -21,6 +22,10 @@ export type AppDeps = {
   listRulesets: ListRulesets;
   listCampaigns: ListCampaigns;
   createCampaign: CreateCampaign;
+  createInvite: CreateInvite;
+  listInvites: ListInvites;
+  revokeInvite: RevokeInvite;
+  joinCampaign: JoinCampaign;
   getCampaignRuleset: GetCampaignRuleset;
   createCharacter: CreateCharacter;
   listCharacters: ListCharacters;
@@ -36,6 +41,11 @@ const searchQuery = z.string().trim().min(1).max(100);
 
 /** Uma campanha nova: o nome segue o limite da tabela (1 a 120 caracteres sem as pontas). */
 const newCampaign = z.strictObject({ name: z.string().trim().min(1).max(120), rulesetId: z.uuid() });
+
+/** O código de um convite, como o usuário digitou ou colou (ADR-50). */
+const joinBody = z.strictObject({ code: z.string().trim().min(1).max(64) });
+
+const id = z.uuid();
 
 /** Uma técnica do personagem: a entrada do livro, o nome que ele deu, o nível do poder e notas. */
 const techniqueBody = z.strictObject({
@@ -56,8 +66,6 @@ const characterBody = z
   })
   .refine((c) => c.kind === 'npc' || c.visibility === 'public')
   .refine((c) => c.kind === 'npc' || (c.sheet !== undefined && c.sheet !== null));
-
-const id = z.uuid();
 
 /** Ficha e técnicas de um personagem cabem com folga em 64 KB. */
 const MAX_CHARACTER_BYTES = 64 * 1024;
@@ -113,6 +121,46 @@ export function createApp(deps: AppDeps) {
       return c.json({ id: result.id }, 201);
     },
   );
+
+  const limitBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'invalid_body' }, 413) });
+
+  // Convites (ADR-50). Só o mestre gera, lista e revoga; o RLS decide.
+  app.post('/campaigns/:campaignId/invites', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    if (!campaignId.success) return c.json({ error: 'not_found' }, 404);
+    const result = await deps.createInvite(c.get('user'), campaignId.data);
+    if ('error' in result) return c.json({ error: result.error }, 403);
+    return c.json(result, 201);
+  });
+
+  app.get('/campaigns/:campaignId/invites', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    if (!campaignId.success) return c.json({ error: 'not_found' }, 404);
+    return c.json({ invites: await deps.listInvites(c.get('user'), campaignId.data) });
+  });
+
+  app.delete('/campaigns/:campaignId/invites/:inviteId', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const inviteId = id.safeParse(c.req.param('inviteId'));
+    if (!campaignId.success || !inviteId.success) return c.json({ error: 'not_found' }, 404);
+    const revoked = await deps.revokeInvite(c.get('user'), campaignId.data, inviteId.data);
+    return revoked ? c.body(null, 204) : c.json({ error: 'not_found' }, 404);
+  });
+
+  // Entrar com o código: o código nunca vai para os logs.
+  app.post('/campaigns/join', auth, limitBody, async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: 'invalid_body' }, 400);
+    }
+    const input = joinBody.safeParse(body);
+    if (!input.success) return c.json({ error: 'invalid_body' }, 400);
+    const result = await deps.joinCampaign(c.get('user'), input.data.code);
+    if ('error' in result) return c.json({ error: result.error }, 400);
+    return c.json(result);
+  });
 
   // Personagens (Fase 2, passo 8). A ficha é validada pelo módulo do sistema da campanha, e uma
   // regra de criação quebrada impede o salvamento; divergências nos totais escritos não impedem,

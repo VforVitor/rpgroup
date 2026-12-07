@@ -73,7 +73,7 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 
 **Estudar:** busca textual do Postgres (`tsvector`, configuração `portuguese`, índice GIN); extração de texto de PDF; expressões regulares; upsert e idempotência.
 
-**Escopo:** módulo do Naruto Shinobi no Sho (schemas das entradas e regra de custo de chakra); script de ingestão do Livro Básico; busca direta no backend e na interface; criação de campanhas na interface, porque o RLS só mostra o livro de um sistema a quem participa de uma campanha dele; tabelas de personagens e técnicas; conversão única das fichas existentes; validação da ficha por código.
+**Escopo:** módulo do Naruto Shinobi no Sho (schemas das entradas e regra de custo de chakra); script de ingestão do Livro Básico; busca direta no backend e na interface; criação de campanhas na interface, porque o RLS só mostra o livro de um sistema a quem participa de uma campanha dele; convite de jogadores por código (ADR-50); tabelas de personagens e técnicas; conversão única das fichas existentes; validação da ficha por código.
 
 **Critérios de aceite:**
 

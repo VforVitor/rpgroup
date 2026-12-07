@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HonoJsonWebKey } from 'hono/utils/jwt/jws';
 import { createApp, type AppDeps } from '../src/app.ts';
 import type { Campaign, CreateCampaign, ListCampaigns, ListRulesets } from '../src/campaigns.ts';
+import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from '../src/invites.ts';
 import type { CharacterSummary, CreateCharacter, DeleteCharacter, GetCampaignRuleset, ListCharacters } from '../src/characters.ts';
 import { createOriginMatcher } from '../src/origins.ts';
 import type { GetOwnProfile } from '../src/profiles.ts';
@@ -37,6 +38,9 @@ const CANHAO: RuleEntry = {
 const NARUTO = { id: 'b0000000-0000-4000-8000-000000000001', name: 'Naruto Shinobi no Sho' };
 const CAMPAIGN: Campaign = { id: 'c0000000-0000-4000-8000-000000000001', name: 'Campanha A', role: 'gm', ruleset: NARUTO.name };
 const NEW_ID = 'c0000000-0000-4000-8000-000000000099';
+const INVITE_ID = 'd2000000-0000-4000-8000-000000000001';
+const CODE = '0123456789abcdef0123456789abcdef';
+const INVITE = { id: INVITE_ID, createdAt: '2026-12-07T10:00:00+00:00', expiresAt: '2026-12-14T10:00:00+00:00' };
 const CHARACTER_ID = 'd0000000-0000-4000-8000-000000000001';
 const ENTRY_ID = 'e0000000-0000-4000-8000-000000000002';
 /** Uma ficha válida do Shinobi no Sho (a do Sasuke, do livro), com um total escrito errado. */
@@ -59,6 +63,10 @@ type Overrides = {
   listRulesets?: ListRulesets;
   listCampaigns?: ListCampaigns;
   createCampaign?: CreateCampaign;
+  createInvite?: CreateInvite;
+  listInvites?: ListInvites;
+  revokeInvite?: RevokeInvite;
+  joinCampaign?: JoinCampaign;
   getCampaignRuleset?: GetCampaignRuleset;
   createCharacter?: CreateCharacter;
   listCharacters?: ListCharacters;
@@ -72,6 +80,10 @@ function setup(overrides: Overrides = {}) {
   const listRulesets = vi.fn(overrides.listRulesets ?? (() => Promise.resolve([NARUTO])));
   const listCampaigns = vi.fn(overrides.listCampaigns ?? (() => Promise.resolve([CAMPAIGN])));
   const createCampaign = vi.fn(overrides.createCampaign ?? (() => Promise.resolve({ id: NEW_ID })));
+  const createInvite = vi.fn(overrides.createInvite ?? (() => Promise.resolve({ id: INVITE_ID, code: CODE, expiresAt: INVITE.expiresAt })));
+  const listInvites = vi.fn(overrides.listInvites ?? (() => Promise.resolve([INVITE])));
+  const revokeInvite = vi.fn(overrides.revokeInvite ?? (() => Promise.resolve(true)));
+  const joinCampaign = vi.fn(overrides.joinCampaign ?? (() => Promise.resolve({ campaignId: CAMPAIGN.id })));
   const getCampaignRuleset = vi.fn(overrides.getCampaignRuleset ?? (() => Promise.resolve(NARUTO.name)));
   const createCharacter = vi.fn(overrides.createCharacter ?? (() => Promise.resolve({ id: CHARACTER_ID })));
   const listCharacters = vi.fn(overrides.listCharacters ?? (() => Promise.resolve([SUMMARY])));
@@ -84,6 +96,10 @@ function setup(overrides: Overrides = {}) {
     listRulesets,
     listCampaigns,
     createCampaign,
+    createInvite,
+    listInvites,
+    revokeInvite,
+    joinCampaign,
     getCampaignRuleset,
     createCharacter,
     listCharacters,
@@ -101,7 +117,7 @@ function setup(overrides: Overrides = {}) {
     });
   const del = (path: string, token?: string) =>
     app.request(path, { method: 'DELETE', headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  return { app, get, post, del, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign, getCampaignRuleset, createCharacter, listCharacters, deleteCharacter };
+  return { app, get, post, del, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign, createInvite, listInvites, revokeInvite, joinCampaign, getCampaignRuleset, createCharacter, listCharacters, deleteCharacter };
 }
 
 describe('GET /health', () => {
@@ -325,6 +341,109 @@ describe('POST /campaigns', () => {
   });
 });
 
+describe('convites (ADR-50)', () => {
+  const base = `/campaigns/${CAMPAIGN.id}/invites`;
+
+  it('o mestre gera um convite com o próprio token e recebe o código uma vez', async () => {
+    const { post, createInvite } = setup();
+    const token = await makeToken(privateJwk);
+    const res = await post(base, '', token);
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: INVITE_ID, code: CODE, expiresAt: INVITE.expiresAt });
+    expect(createInvite).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id);
+  });
+
+  it('quem não é mestre recebe 403', async () => {
+    const { post } = setup({ createInvite: () => Promise.resolve({ error: 'forbidden' }) });
+    const res = await post(base, '', await makeToken(privateJwk));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'forbidden' });
+  });
+
+  it('lista os convites válidos, sem o código', async () => {
+    const { get, listInvites } = setup();
+    const token = await makeToken(privateJwk);
+    const res = await get(base, token);
+    expect(await res.json()).toEqual({ invites: [INVITE] });
+    expect(listInvites).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id);
+  });
+
+  it('revoga com 204, e 404 quando não havia o que revogar', async () => {
+    const { del, revokeInvite } = setup();
+    const token = await makeToken(privateJwk);
+    expect((await del(`${base}/${INVITE_ID}`, token)).status).toBe(204);
+    expect(revokeInvite).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id, INVITE_ID);
+
+    const none = setup({ revokeInvite: () => Promise.resolve(false) });
+    expect((await none.del(`${base}/${INVITE_ID}`, token)).status).toBe(404);
+  });
+
+  it('ids que não são uuid dão 404 sem consultar', async () => {
+    const { get, post, del, createInvite, listInvites, revokeInvite } = setup();
+    const token = await makeToken(privateJwk);
+    expect((await post('/campaigns/x/invites', '', token)).status).toBe(404);
+    expect((await get('/campaigns/x/invites', token)).status).toBe(404);
+    expect((await del(`${base}/x`, token)).status).toBe(404);
+    expect(createInvite).not.toHaveBeenCalled();
+    expect(listInvites).not.toHaveBeenCalled();
+    expect(revokeInvite).not.toHaveBeenCalled();
+  });
+
+  it('exigem login', async () => {
+    const { get, post, del, createInvite } = setup();
+    expect((await post(base, '')).status).toBe(401);
+    expect((await get(base)).status).toBe(401);
+    expect((await del(`${base}/${INVITE_ID}`)).status).toBe(401);
+    expect(createInvite).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /campaigns/join', () => {
+  it('entra com o código, sem espaços nas pontas, e devolve a campanha', async () => {
+    const { post, joinCampaign } = setup();
+    const token = await makeToken(privateJwk);
+    const res = await post('/campaigns/join', JSON.stringify({ code: `  ${CODE} ` }), token);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ campaignId: CAMPAIGN.id });
+    expect(joinCampaign).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CODE);
+  });
+
+  it('convite inválido dá 400 com um erro só', async () => {
+    const { post } = setup({ joinCampaign: () => Promise.resolve({ error: 'invalid_invite' }) });
+    const res = await post('/campaigns/join', JSON.stringify({ code: CODE }), await makeToken(privateJwk));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid_invite' });
+  });
+
+  it.each([
+    ['JSON inválido', '{'],
+    ['sem código', '{}'],
+    ['código vazio', JSON.stringify({ code: '   ' })],
+    ['código longo demais', JSON.stringify({ code: 'a'.repeat(65) })],
+    ['campo a mais', JSON.stringify({ code: CODE, role: 'gm' })],
+  ])('recusa com 400: %s', async (_case, raw) => {
+    const { post, joinCampaign } = setup();
+    const res = await post('/campaigns/join', raw, await makeToken(privateJwk));
+    expect(res.status).toBe(400);
+    expect(joinCampaign).not.toHaveBeenCalled();
+  });
+
+  it('exige login', async () => {
+    const { post, joinCampaign } = setup();
+    expect((await post('/campaigns/join', JSON.stringify({ code: CODE }))).status).toBe(401);
+    expect(joinCampaign).not.toHaveBeenCalled();
+  });
+
+  it('não registra o código quando a entrada falha', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { post } = setup({ joinCampaign: () => Promise.reject(new Error('Falha ao entrar na campanha: 57014')) });
+    const res = await post('/campaigns/join', JSON.stringify({ code: CODE }), await makeToken(privateJwk));
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(error.mock.calls)).not.toContain(CODE);
+    error.mockRestore();
+  });
+});
+
 describe('personagens', () => {
   const base = `/campaigns/${CAMPAIGN.id}/characters`;
   const pc = (extra: Record<string, unknown> = {}) => JSON.stringify({ name: '  Hikaru ', kind: 'pc', sheet: SHEET, ...extra });
@@ -488,6 +607,7 @@ describe('CORS', () => {
     });
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe(WEB_ORIGIN);
     expect(res.headers.get('Access-Control-Allow-Methods')).toContain('POST');
+    expect(res.headers.get('Access-Control-Allow-Methods')).toContain('DELETE');
     expect(res.headers.get('Access-Control-Allow-Headers')?.toLowerCase()).toContain('content-type');
   });
 

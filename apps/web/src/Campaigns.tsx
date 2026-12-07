@@ -1,5 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { createCampaign, fetchCampaigns, fetchRulesets, type Campaign, type Ruleset } from './api.ts';
+import { InvitePanel, JoinCampaign } from './Invites.tsx';
 
 const ROLE_LABELS: Record<Campaign['role'], string> = { gm: 'Mestre', player: 'Jogador' };
 
@@ -19,6 +20,8 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
   const [name, setName] = useState('');
   const [rulesetId, setRulesetId] = useState('');
   const [create, setCreate] = useState<Create>({ status: 'idle' });
+  const [inviting, setInviting] = useState<string | null>(null);
+  const [joined, setJoined] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -46,6 +49,12 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
     }
   }
 
+  async function onJoined(campaignId: string) {
+    const campaigns = await fetchCampaigns(apiUrl, accessToken);
+    setLoad((current) => (current.status === 'ready' ? { ...current, campaigns } : current));
+    setJoined(campaigns.find((c) => c.id === campaignId)?.name ?? null);
+  }
+
   function onSubmit(event: SubmitEvent) {
     event.preventDefault();
     const text = name.trim();
@@ -60,16 +69,33 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
     <section aria-labelledby="campanhas-titulo">
       <h2 id="campanhas-titulo">Campanhas</h2>
       {load.campaigns.length === 0 ? (
-        <p>Você ainda não participa de nenhuma campanha. Crie uma para consultar o livro do sistema dela.</p>
+        <p>Você ainda não participa de nenhuma campanha. Entre com o código que o mestre mandou, ou crie uma para consultar o livro do sistema dela.</p>
       ) : (
         <ul aria-label="Suas campanhas">
           {load.campaigns.map((campaign) => (
             <li key={campaign.id}>
               <strong>{campaign.name}</strong> · {ROLE_LABELS[campaign.role]} · {campaign.ruleset}
+              {campaign.role === 'gm' && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    aria-expanded={inviting === campaign.id}
+                    onClick={() => { setInviting(inviting === campaign.id ? null : campaign.id); }}
+                  >
+                    Convidar jogadores
+                  </button>
+                  {inviting === campaign.id && (
+                    <InvitePanel apiUrl={apiUrl} accessToken={accessToken} campaignId={campaign.id} campaignName={campaign.name} />
+                  )}
+                </>
+              )}
             </li>
           ))}
         </ul>
       )}
+      <JoinCampaign apiUrl={apiUrl} accessToken={accessToken} onJoined={onJoined} />
+      {joined !== null && <p role="status">Você entrou na campanha “{joined}” como jogador.</p>}
       <form aria-label="Nova campanha" onSubmit={onSubmit}>
         <label>
           Nome da campanha

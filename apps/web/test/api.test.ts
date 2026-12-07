@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createCampaign, fetchCampaigns, fetchMe, fetchRulesets, searchRules } from '../src/api.ts';
+import { ApiError, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
 
 const ME = { id: 'a0000000-0000-4000-8000-000000000001', displayName: 'Ana' };
 
@@ -98,5 +98,27 @@ describe('createCampaign', () => {
   it('lança ApiError quando a API recusa', async () => {
     const promise = createCampaign('http://api.test', 'token', { name: 'x', rulesetId: NARUTO.id }, fakeFetch(400, { error: 'invalid_body' }));
     await expect(promise).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('convites', () => {
+  const CAMPAIGN_ID = 'c0000000-0000-4000-8000-00000000000a';
+
+  it('rejeitam respostas fora do formato', async () => {
+    await expect(createInvite('http://api.test', 't', CAMPAIGN_ID, fakeFetch(201, { id: CAMPAIGN_ID, code: 'curto', expiresAt: 'x' }))).rejects.toThrow();
+    await expect(fetchInvites('http://api.test', 't', CAMPAIGN_ID, fakeFetch(200, { invites: [{ id: 'x' }] }))).rejects.toThrow();
+    await expect(joinCampaign('http://api.test', 't', 'abc', fakeFetch(200, { campaignId: 'x' }))).rejects.toThrow();
+  });
+
+  it('lançam ApiError com o status quando a API recusa', async () => {
+    await expect(createInvite('http://api.test', 't', CAMPAIGN_ID, fakeFetch(403, {}))).rejects.toMatchObject({ status: 403 });
+    await expect(revokeInvite('http://api.test', 't', CAMPAIGN_ID, CAMPAIGN_ID, fakeFetch(404, {}))).rejects.toBeInstanceOf(ApiError);
+    await expect(joinCampaign('http://api.test', 't', 'abc', fakeFetch(400, {}))).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('escapam os ids na URL', async () => {
+    const fetchFn = fakeFetch(200, { invites: [] });
+    await fetchInvites('http://api.test', 't', '../me?x=1', fetchFn);
+    expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns/..%2Fme%3Fx%3D1/invites', { headers: { Authorization: 'Bearer t' } });
   });
 });

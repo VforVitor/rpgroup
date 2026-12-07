@@ -51,7 +51,7 @@ describe('Campaigns', () => {
 
     const list = await screen.findByRole('list', { name: 'Suas campanhas' });
     expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Campanha A · Mestre · Naruto Shinobi no Sho',
+      'Campanha A · Mestre · Naruto Shinobi no Sho Convidar jogadores',
       'Campanha B · Jogador · Naruto Shinobi no Sho',
     ]);
     expect(fetchFn).toHaveBeenCalledWith(`${API_URL}/campaigns`, { headers: { Authorization: `Bearer ${TOKEN}` } });
@@ -90,7 +90,7 @@ describe('Campaigns', () => {
         },
       ],
     ]);
-    expect(screen.getByRole('listitem').textContent).toBe('Konoha · Mestre · Outro Sistema');
+    expect(screen.getByRole('listitem').textContent).toBe('Konoha · Mestre · Outro Sistema Convidar jogadores');
     expect(screen.getByLabelText<HTMLInputElement>('Nome da campanha').value).toBe('');
   });
 

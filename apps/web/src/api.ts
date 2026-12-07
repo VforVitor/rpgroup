@@ -88,3 +88,44 @@ export async function createCampaign(
   if (!res.ok) throw new ApiError(res.status);
   return createdSchema.parse(await res.json()).id;
 }
+
+const inviteSchema = z.object({ id: z.uuid(), createdAt: z.string(), expiresAt: z.string() });
+const newInviteSchema = z.object({ id: z.uuid(), code: z.string().regex(/^[0-9a-f]{32}$/), expiresAt: z.string() });
+
+export type Invite = z.infer<typeof inviteSchema>;
+export type NewInvite = z.infer<typeof newInviteSchema>;
+
+const auth = (accessToken: string) => ({ Authorization: `Bearer ${accessToken}` });
+
+/** Convites ainda válidos de uma campanha (só o mestre vê). */
+export async function fetchInvites(apiUrl: string, accessToken: string, campaignId: string, fetchFn: typeof fetch = fetch): Promise<Invite[]> {
+  const res = await fetchFn(`${apiUrl}/campaigns/${encodeURIComponent(campaignId)}/invites`, { headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+  return z.object({ invites: z.array(inviteSchema) }).parse(await res.json()).invites;
+}
+
+/** Gera um convite. O código só vem nesta resposta. */
+export async function createInvite(apiUrl: string, accessToken: string, campaignId: string, fetchFn: typeof fetch = fetch): Promise<NewInvite> {
+  const res = await fetchFn(`${apiUrl}/campaigns/${encodeURIComponent(campaignId)}/invites`, { method: 'POST', headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+  return newInviteSchema.parse(await res.json());
+}
+
+export async function revokeInvite(apiUrl: string, accessToken: string, campaignId: string, inviteId: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  const res = await fetchFn(`${apiUrl}/campaigns/${encodeURIComponent(campaignId)}/invites/${encodeURIComponent(inviteId)}`, {
+    method: 'DELETE',
+    headers: auth(accessToken),
+  });
+  if (!res.ok) throw new ApiError(res.status);
+}
+
+/** Entra numa campanha com o código do convite e devolve o id dela. */
+export async function joinCampaign(apiUrl: string, accessToken: string, code: string, fetchFn: typeof fetch = fetch): Promise<string> {
+  const res = await fetchFn(`${apiUrl}/campaigns/join`, {
+    method: 'POST',
+    headers: { ...auth(accessToken), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  });
+  if (!res.ok) throw new ApiError(res.status);
+  return z.object({ campaignId: z.uuid() }).parse(await res.json()).campaignId;
+}
