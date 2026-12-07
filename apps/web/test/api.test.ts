@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
+import { ApiError, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
 
 const ME = { id: 'a0000000-0000-4000-8000-000000000001', displayName: 'Ana' };
 
@@ -120,5 +120,25 @@ describe('convites', () => {
     const fetchFn = fakeFetch(200, { invites: [] });
     await fetchInvites('http://api.test', 't', '../me?x=1', fetchFn);
     expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns/..%2Fme%3Fx%3D1/invites', { headers: { Authorization: 'Bearer t' } });
+  });
+});
+
+describe('personagens', () => {
+  const CAMPAIGN_ID = 'c0000000-0000-4000-8000-00000000000a';
+
+  it('saveCharacter devolve o motivo da recusa, ou "failed" quando a resposta não é conhecida', async () => {
+    const character = { name: 'X', kind: 'pc' as const, visibility: 'public' as const, techniques: [] };
+    await expect(saveCharacter('http://api.test', 't', CAMPAIGN_ID, character, fakeFetch(422, { error: 'rules_broken', violations: [{ rule: 'r', message: 'm' }] })))
+      .resolves.toEqual({ error: 'rules_broken', violations: [{ rule: 'r', message: 'm' }] });
+    await expect(saveCharacter('http://api.test', 't', CAMPAIGN_ID, character, fakeFetch(500, { error: 'internal_error' }))).resolves.toEqual({ error: 'failed' });
+    const notJson = vi.fn<typeof fetch>(() => Promise.resolve(new Response('oops', { status: 502 })));
+    await expect(saveCharacter('http://api.test', 't', CAMPAIGN_ID, character, notJson)).resolves.toEqual({ error: 'failed' });
+    await expect(saveCharacter('http://api.test', 't', CAMPAIGN_ID, character, fakeFetch(201, { id: 'x' }))).rejects.toThrow();
+  });
+
+  it('rejeitam respostas fora do formato e recusas', async () => {
+    await expect(validateSheet('http://api.test', 't', CAMPAIGN_ID, {}, fakeFetch(200, { ok: true }))).rejects.toThrow();
+    await expect(validateSheet('http://api.test', 't', CAMPAIGN_ID, {}, fakeFetch(404, {}))).rejects.toMatchObject({ status: 404 });
+    await expect(fetchCharacters('http://api.test', 't', CAMPAIGN_ID, fakeFetch(200, { characters: [{ id: 'x' }] }))).rejects.toThrow();
   });
 });

@@ -129,3 +129,92 @@ export async function joinCampaign(apiUrl: string, accessToken: string, code: st
   if (!res.ok) throw new ApiError(res.status);
   return z.object({ campaignId: z.uuid() }).parse(await res.json()).campaignId;
 }
+
+const characterSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  kind: z.enum(['pc', 'npc']),
+  visibility: z.enum(['public', 'gm_only']),
+  ownedByMe: z.boolean(),
+  techniques: z.array(z.object({ name: z.string(), customName: z.string().nullable(), powerLevel: z.int().nullable() })),
+});
+export type Character = z.infer<typeof characterSchema>;
+
+/**
+ * O relatório da validação da ficha. Os campos vêm do módulo do sistema na API; a tela usa só
+ * o que é comum: os valores calculados como texto, as divergências e as regras quebradas.
+ */
+const reportSchema = z.object({
+  computed: z.record(z.string(), z.unknown()),
+  divergences: z.array(
+    z.object({ label: z.string(), written: z.number().nullable(), expected: z.number().nullable(), note: z.string().optional() }),
+  ),
+  violations: z.array(z.object({ rule: z.string(), message: z.string() })),
+  grantedReason: z.string().optional(),
+});
+export type SheetReport = z.infer<typeof reportSchema>;
+
+const validationSchema = z.union([
+  z.object({ ok: z.literal(true), report: reportSchema }),
+  z.object({ ok: z.literal(false), problems: z.array(z.string()) }),
+]);
+export type SheetValidation = z.infer<typeof validationSchema>;
+
+export type NewTechnique = { entryId: string; customName?: string; powerLevel?: number };
+export type NewCharacter = { name: string; kind: 'pc' | 'npc'; visibility: 'public' | 'gm_only'; sheet?: unknown; techniques: NewTechnique[] };
+
+/** Por que a API não salvou: o que a tela precisa para explicar ao usuário. */
+export type SaveFailure =
+  | { error: 'invalid_sheet'; problems: string[] }
+  | { error: 'rules_broken'; violations: { rule: string; message: string }[] }
+  | { error: 'invalid_technique' | 'forbidden' | 'failed' };
+
+const saveFailureSchema = z.union([
+  z.object({ error: z.literal('invalid_sheet'), problems: z.array(z.string()) }),
+  z.object({ error: z.literal('rules_broken'), violations: z.array(z.object({ rule: z.string(), message: z.string() })) }),
+  z.object({ error: z.enum(['invalid_technique', 'forbidden']) }),
+]);
+
+const charactersUrl = (apiUrl: string, campaignId: string) => `${apiUrl}/campaigns/${encodeURIComponent(campaignId)}/characters`;
+
+/** Os personagens da campanha que o usuário vê. */
+export async function fetchCharacters(apiUrl: string, accessToken: string, campaignId: string, fetchFn: typeof fetch = fetch): Promise<Character[]> {
+  const res = await fetchFn(charactersUrl(apiUrl, campaignId), { headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+  return z.object({ characters: z.array(characterSchema) }).parse(await res.json()).characters;
+}
+
+/** Valida a ficha pelo módulo do sistema da campanha, sem salvar. */
+export async function validateSheet(apiUrl: string, accessToken: string, campaignId: string, sheet: unknown, fetchFn: typeof fetch = fetch): Promise<SheetValidation> {
+  const res = await fetchFn(`${charactersUrl(apiUrl, campaignId)}/validate`, {
+    method: 'POST',
+    headers: { ...auth(accessToken), 'Content-Type': 'application/json' },
+    body: JSON.stringify(sheet),
+  });
+  if (!res.ok) throw new ApiError(res.status);
+  return validationSchema.parse(await res.json());
+}
+
+/** Salva o personagem. Devolve o id, ou por que a API recusou. */
+export async function saveCharacter(
+  apiUrl: string,
+  accessToken: string,
+  campaignId: string,
+  character: NewCharacter,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ id: string } | SaveFailure> {
+  const res = await fetchFn(charactersUrl(apiUrl, campaignId), {
+    method: 'POST',
+    headers: { ...auth(accessToken), 'Content-Type': 'application/json' },
+    body: JSON.stringify(character),
+  });
+  const body: unknown = await res.json().catch(() => null);
+  if (res.ok) return z.object({ id: z.uuid() }).parse(body);
+  const failure = saveFailureSchema.safeParse(body);
+  return failure.success ? failure.data : { error: 'failed' };
+}
+
+export async function deleteCharacter(apiUrl: string, accessToken: string, campaignId: string, characterId: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  const res = await fetchFn(`${charactersUrl(apiUrl, campaignId)}/${encodeURIComponent(characterId)}`, { method: 'DELETE', headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+}
