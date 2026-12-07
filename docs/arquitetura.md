@@ -411,6 +411,8 @@ Este fluxo é um **caminho de escrita alimentado por um LLM**. Um texto malicios
 
 Fichas novas são criadas por formulário, seguindo o schema do módulo do sistema. As fichas existentes são convertidas uma única vez, à mão ou com ajuda de um LLM, sempre validadas pelo schema. O PDF das fichas atuais não tem campos de formulário, e um importador robusto custaria mais que a conversão de poucas fichas (ADR-31).
 
+A validação da ficha fica no módulo do sistema e não usa LLM: recalcula vitalidade, chakra, Habilidades de Combate, perícias e iniciativa pelas regras do livro e pelos modificadores das aptidões (como Acuidade, Reflexos e Chakra Expandido), aponta onde os totais escritos divergem e quais regras de criação foram quebradas (pontos da Tabela de Evolução, limites de atributo e de perícia, valores base).
+
 ## 6. Fluxos de consulta
 
 ### 6.1 Busca direta (sem LLM)
