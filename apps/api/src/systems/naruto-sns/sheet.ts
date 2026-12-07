@@ -127,6 +127,8 @@ export const sheetSchema = z.strictObject({
 });
 
 export type Sheet = z.infer<typeof sheetSchema>;
+/** A ficha como fica guardada: só o estado (ADR-31), sem os totais escritos no papel, que o app recalcula. */
+export type StoredSheet = Omit<Sheet, 'written'>;
 
 export type Computed = {
   vitality: number;
@@ -151,7 +153,7 @@ export type SheetReport = {
   grantedReason?: string;
 };
 
-export type SheetResult = { ok: true; report: SheetReport } | { ok: false; problems: string[] };
+export type SheetResult = { ok: true; report: SheetReport; stored: StoredSheet } | { ok: false; problems: string[] };
 
 /** Divisão do livro: arredonda para cima. */
 const half = (value: number) => Math.ceil(value / 2);
@@ -334,5 +336,7 @@ export function validateSheet(input: unknown): SheetResult {
   const { computed, notes } = computeSheet(sheet);
   const report: SheetReport = { computed, divergences: compareWritten(sheet, computed, notes), violations: checkRules(sheet, computed) };
   if (sheet.grantedPoints) report.grantedReason = sheet.grantedPoints.reason;
-  return { ok: true, report };
+  const stored: StoredSheet = { ...sheet };
+  delete (stored as Partial<Sheet>).written;
+  return { ok: true, report, stored };
 }

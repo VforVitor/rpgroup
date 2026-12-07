@@ -5,6 +5,8 @@ import { HTTPException } from 'hono/http-exception';
 import { requireUser, type AuthVariables } from './auth.ts';
 import type { CreateCampaign, ListCampaigns, ListRulesets } from './campaigns.ts';
 import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from './invites.ts';
+import type { CreateCharacter, DeleteCharacter, GetCampaignRuleset, ListCharacters } from './characters.ts';
+import { systemFor } from './systems/index.ts';
 import type { GetOwnProfile } from './profiles.ts';
 import type { SearchRules } from './rules.ts';
 import { z } from 'zod';
@@ -24,6 +26,10 @@ export type AppDeps = {
   listInvites: ListInvites;
   revokeInvite: RevokeInvite;
   joinCampaign: JoinCampaign;
+  getCampaignRuleset: GetCampaignRuleset;
+  createCharacter: CreateCharacter;
+  listCharacters: ListCharacters;
+  deleteCharacter: DeleteCharacter;
   /** Diz se uma origem de navegador pode chamar a API (CORS). Ver `origins.ts`. */
   isAllowedOrigin: (origin: string) => boolean;
   /** Commit publicado, ou null fora do Render. */
@@ -40,6 +46,29 @@ const newCampaign = z.strictObject({ name: z.string().trim().min(1).max(120), ru
 const joinBody = z.strictObject({ code: z.string().trim().min(1).max(64) });
 
 const id = z.uuid();
+
+/** Uma técnica do personagem: a entrada do livro, o nome que ele deu, o nível do poder e notas. */
+const techniqueBody = z.strictObject({
+  entryId: z.uuid(),
+  customName: z.string().trim().max(120).optional(),
+  powerLevel: z.int().min(1).max(20).optional(),
+  notes: z.string().trim().max(2000).optional(),
+});
+
+/** Um personagem novo. A ficha é validada pelo módulo do sistema da campanha. PC é sempre público. */
+const characterBody = z
+  .strictObject({
+    name: z.string().trim().min(1).max(120),
+    kind: z.enum(['pc', 'npc']),
+    visibility: z.enum(['public', 'gm_only']).default('public'),
+    sheet: z.unknown().optional(),
+    techniques: z.array(techniqueBody).max(100).default([]),
+  })
+  .refine((c) => c.kind === 'npc' || c.visibility === 'public')
+  .refine((c) => c.kind === 'npc' || (c.sheet !== undefined && c.sheet !== null));
+
+/** Ficha e técnicas de um personagem cabem com folga em 64 KB. */
+const MAX_CHARACTER_BYTES = 64 * 1024;
 
 /** O corpo de uma campanha nova cabe com folga em 4 KB; maior que isso é recusado antes de ler. */
 const MAX_BODY_BYTES = 4 * 1024;
@@ -131,6 +160,84 @@ export function createApp(deps: AppDeps) {
     const result = await deps.joinCampaign(c.get('user'), input.data.code);
     if ('error' in result) return c.json({ error: result.error }, 400);
     return c.json(result);
+  });
+
+  // Personagens (Fase 2, passo 8). A ficha é validada pelo módulo do sistema da campanha, e uma
+  // regra de criação quebrada impede o salvamento; divergências nos totais escritos não impedem,
+  // porque só o estado é guardado e o app recalcula os totais (ADR-31, ADR-51).
+  const limitCharacter = bodyLimit({ maxSize: MAX_CHARACTER_BYTES, onError: (c) => c.json({ error: 'invalid_body' }, 413) });
+
+  async function readJson(c: { req: { json: () => Promise<unknown> } }): Promise<{ ok: true; body: unknown } | { ok: false }> {
+    try {
+      return { ok: true, body: await c.req.json() };
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  app.post('/campaigns/:campaignId/characters/validate', auth, limitCharacter, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    if (!campaignId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    if (!read.ok) return c.json({ error: 'invalid_body' }, 400);
+    const ruleset = await deps.getCampaignRuleset(c.get('user'), campaignId.data);
+    if (ruleset === null) return c.json({ error: 'not_found' }, 404);
+    const system = systemFor(ruleset);
+    if (!system) return c.json({ error: 'unsupported_ruleset' }, 422);
+    const result = system.validateSheet(read.body);
+    return c.json(result.ok ? { ok: true, report: result.report } : result);
+  });
+
+  app.post('/campaigns/:campaignId/characters', auth, limitCharacter, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    if (!campaignId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    if (!read.ok) return c.json({ error: 'invalid_body' }, 400);
+    const input = characterBody.safeParse(read.body);
+    if (!input.success) return c.json({ error: 'invalid_body' }, 400);
+    const user = c.get('user');
+    const ruleset = await deps.getCampaignRuleset(user, campaignId.data);
+    if (ruleset === null) return c.json({ error: 'not_found' }, 404);
+    const system = systemFor(ruleset);
+    if (!system) return c.json({ error: 'unsupported_ruleset' }, 422);
+
+    let sheet: unknown = null;
+    if (input.data.sheet !== undefined && input.data.sheet !== null) {
+      const validation = system.validateSheet(input.data.sheet);
+      if (!validation.ok) return c.json({ error: 'invalid_sheet', problems: validation.problems }, 400);
+      if (validation.report.violations.length > 0) {
+        return c.json({ error: 'rules_broken', violations: validation.report.violations }, 422);
+      }
+      sheet = validation.stored;
+    }
+
+    const { kind, name, visibility, techniques } = input.data;
+    const result = await deps.createCharacter(user, {
+      campaignId: campaignId.data,
+      kind,
+      // O PC é de quem salva (ADR-49); NPC não tem dono.
+      ownerUserId: kind === 'pc' ? user.id : null,
+      name,
+      visibility,
+      sheet,
+      techniques,
+    });
+    if ('error' in result) return c.json({ error: result.error }, result.error === 'forbidden' ? 403 : 400);
+    return c.json(result, 201);
+  });
+
+  app.get('/campaigns/:campaignId/characters', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    if (!campaignId.success) return c.json({ error: 'not_found' }, 404);
+    return c.json({ characters: await deps.listCharacters(c.get('user'), campaignId.data) });
+  });
+
+  app.delete('/campaigns/:campaignId/characters/:characterId', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const characterId = id.safeParse(c.req.param('characterId'));
+    if (!campaignId.success || !characterId.success) return c.json({ error: 'not_found' }, 404);
+    const deleted = await deps.deleteCharacter(c.get('user'), campaignId.data, characterId.data);
+    return deleted ? c.body(null, 204) : c.json({ error: 'not_found' }, 404);
   });
 
   app.notFound((c) => c.json({ error: 'not_found' }, 404));

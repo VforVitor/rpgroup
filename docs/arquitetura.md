@@ -334,7 +334,7 @@ Por isso a consistência é garantida pelo banco, não pelo código (ADR-42):
 
 **O que continua fora do banco:**
 
-- a referência de `character_techniques` e `campaign_rulings` a `rule_entries` não verifica se a entrada é do sistema de regras da campanha. Como as entradas são lidas pelo RLS de `rule_entries`, isso não abre acesso indevido; a validação fica na aplicação;
+- a referência de `character_techniques` e `campaign_rulings` a `rule_entries` não verifica se a entrada é do sistema de regras da campanha. Como as entradas são lidas pelo RLS de `rule_entries`, isso não abre acesso indevido; para as técnicas, a função `create_character` confere (ADR-51);
 - a visibilidade copiada nos chunks (ADR-08), coberta por teste.
 
 ## 4. Matriz de permissões
@@ -412,7 +412,7 @@ Este fluxo é um **caminho de escrita alimentado por um LLM**. Um texto malicios
 
 Fichas novas são criadas por formulário, seguindo o schema do módulo do sistema. As fichas existentes são convertidas uma única vez, à mão ou com ajuda de um LLM, sempre validadas pelo schema. O PDF das fichas atuais não tem campos de formulário, e um importador robusto custaria mais que a conversão de poucas fichas (ADR-31).
 
-A validação da ficha fica no módulo do sistema e não usa LLM: recalcula vitalidade, chakra, Habilidades de Combate, perícias e iniciativa pelas regras do livro e pelos modificadores das aptidões (como Acuidade, Reflexos e Chakra Expandido), aponta onde os totais escritos divergem e quais regras de criação foram quebradas (pontos da Tabela de Evolução, limites de atributo e de perícia, valores base).
+A validação da ficha fica no módulo do sistema e não usa LLM: recalcula vitalidade, chakra, Habilidades de Combate, perícias e iniciativa pelas regras do livro e pelos modificadores das aptidões (como Acuidade, Reflexos e Chakra Expandido), aponta onde os totais escritos divergem e quais regras de criação foram quebradas (pontos da Tabela de Evolução, limites de atributo e de perícia, valores base). Uma regra quebrada impede o salvamento; o personagem e as técnicas são salvos numa transação só, pela função `create_character` (ADR-51).
 
 ## 6. Fluxos de consulta
 

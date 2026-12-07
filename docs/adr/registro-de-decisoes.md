@@ -639,6 +639,20 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 
 **Custo aceito:** quem recebe o código encaminhado também entra enquanto ele vale. O mestre vê os membros da campanha e pode remover quem não devia estar lá.
 
+## Fichas
+
+### ADR-51 — Salvar personagem: ficha validada pelo módulo, regra quebrada bloqueia, tudo numa transação
+
+**Status:** Aceita.
+
+**Decisão:** o personagem e as técnicas dele são salvos pela função `public.create_character`, security invoker, numa transação só: se uma técnica falhar, o personagem também não fica. O RLS de `characters` e `character_techniques` continua decidindo quem salva o quê (ADR-47, ADR-49). A função também confere que cada técnica aponta para uma entrada do sistema de regras da campanha, a conferência que a seção 3.9 da arquitetura deixava para a aplicação. Antes de salvar, a API valida a ficha pelo módulo do sistema da campanha, escolhido pelo nome do sistema: ficha fora do formato ou com uma **regra de criação quebrada não é salva** (decisão do dono do projeto); divergências nos totais escritos não bloqueiam. A ficha é guardada sem os totais escritos no papel: só o estado (ADR-31), e o app recalcula os totais.
+
+**Motivo:** salvar o personagem e depois cada técnica em chamadas separadas deixaria personagens pela metade quando uma delas falhasse. Uma regra quebrada é um erro de ficha que o sistema existe para evitar; o caminho certo para o que o mestre concedeu além da tabela são os pontos concedidos (`grantedPoints`). Um total escrito errado, por outro lado, não fica guardado, então não precisa impedir nada.
+
+**Alternativa descartada:** validar a ficha no banco. As regras do sistema ficam no módulo do sistema (CLAUDE.md, Domínio), escritas em TypeScript e testadas lá; repetir em SQL criaria duas versões das mesmas regras.
+
+**Custo aceito:** a validação da ficha depende de a API ser o único caminho de escrita. Quem escrevesse direto no banco com o próprio JWT poderia gravar uma ficha que o módulo recusaria; o RLS continua impedindo que ele escreva onde não pode.
+
 ## Adiado e em aberto
 
 O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`. O resto fica para depois, quando os evals mostrarem necessidade.
