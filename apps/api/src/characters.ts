@@ -129,13 +129,20 @@ export type CharacterDetails = {
   techniques: { id: string; entryId: string; name: string; customName: string | null; powerLevel: number | null }[];
 };
 
+/** Uma técnica que entrou ou saiu, com o nome da entrada do livro (null se o usuário não a vê). */
+export type ChangedTechnique = { name: string | null; customName: string | null; powerLevel: number | null };
+
 export type CharacterChange = {
   id: string;
   changedAt: string;
   changedBy: string | null;
   sessionNumber: number | null;
   reason: string;
-  change: Record<string, unknown>;
+  /** A ficha antes e depois; os dois null quando a mudança não mexeu na ficha. */
+  sheetBefore: unknown;
+  sheetAfter: unknown;
+  techniquesAdded: ChangedTechnique[];
+  techniquesRemoved: ChangedTechnique[];
 };
 
 export type NewChange = {
@@ -227,18 +234,29 @@ export function supabaseApplyChange(supabaseUrl: string, publishableKey: string)
   };
 }
 
+const recordedTechnique = z.object({ entryId: z.uuid(), customName: z.string().nullable(), powerLevel: z.int().nullable() });
+
+/** O que apply_character_change grava em "change". */
+const recordedChange = z.object({
+  sheetBefore: z.unknown(),
+  sheetAfter: z.unknown(),
+  techniquesAdded: z.array(recordedTechnique),
+  techniquesRemoved: z.array(recordedTechnique),
+});
+
 const changeRow = z.object({
   id: z.uuid(),
   changed_at: z.string(),
   reason: z.string(),
-  change: z.record(z.string(), z.unknown()),
+  change: recordedChange,
   changer: z.object({ display_name: z.string() }).nullable(),
   session: z.object({ number: z.int() }).nullable(),
 });
 
 export function supabaseListChanges(supabaseUrl: string, publishableKey: string): ListChanges {
   return async ({ accessToken }, campaignId, characterId) => {
-    const response = await clientAs(supabaseUrl, publishableKey, accessToken)
+    const client = clientAs(supabaseUrl, publishableKey, accessToken);
+    const response = await client
       .from('character_changes')
       .select('id, changed_at, reason, change, changer:profiles!character_changes_changed_by_fkey (display_name), session:sessions (number)')
       .eq('character_id', characterId)
@@ -246,17 +264,31 @@ export function supabaseListChanges(supabaseUrl: string, publishableKey: string)
       .order('changed_at', { ascending: false });
     if (response.error) throw new Error(`Falha ao ler o histórico: ${response.error.code}`);
     const rows: unknown = response.data;
-    return z
-      .array(changeRow)
-      .parse(rows)
-      .map((r) => ({
-        id: r.id,
-        changedAt: r.changed_at,
-        // O perfil de quem mudou pode não estar visível (RLS de profiles); a tela mostra "alguém".
-        changedBy: r.changer?.display_name ?? null,
-        sessionNumber: r.session?.number ?? null,
-        reason: r.reason,
-        change: r.change,
-      }));
+    const changes = z.array(changeRow).parse(rows);
+
+    // O histórico guarda só o id da entrada; o nome vem do livro, numa consulta só.
+    const entryIds = [...new Set(changes.flatMap((r) => [...r.change.techniquesAdded, ...r.change.techniquesRemoved].map((t) => t.entryId)))];
+    const names = new Map<string, string>();
+    if (entryIds.length > 0) {
+      const entries = await client.from('rule_entries').select('id, name').in('id', entryIds);
+      if (entries.error) throw new Error(`Falha ao ler as técnicas do histórico: ${entries.error.code}`);
+      const found: unknown = entries.data;
+      for (const e of z.array(z.object({ id: z.uuid(), name: z.string() })).parse(found)) names.set(e.id, e.name);
+    }
+    const named = (list: z.infer<typeof recordedTechnique>[]) =>
+      list.map((t) => ({ name: names.get(t.entryId) ?? null, customName: t.customName, powerLevel: t.powerLevel }));
+
+    return changes.map((r) => ({
+      id: r.id,
+      changedAt: r.changed_at,
+      // O perfil de quem mudou pode não estar visível (RLS de profiles); a tela mostra "alguém".
+      changedBy: r.changer?.display_name ?? null,
+      sessionNumber: r.session?.number ?? null,
+      reason: r.reason,
+      sheetBefore: r.change.sheetBefore ?? null,
+      sheetAfter: r.change.sheetAfter ?? null,
+      techniquesAdded: named(r.change.techniquesAdded),
+      techniquesRemoved: named(r.change.techniquesRemoved),
+    }));
   };
 }

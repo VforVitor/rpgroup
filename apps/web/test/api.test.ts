@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
+import { ApiError, applyChange, fetchChanges, fetchCharacter, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
 
 const ME = { id: 'a0000000-0000-4000-8000-000000000001', displayName: 'Ana' };
 
@@ -140,5 +140,45 @@ describe('personagens', () => {
     await expect(validateSheet('http://api.test', 't', CAMPAIGN_ID, {}, fakeFetch(200, { ok: true }))).rejects.toThrow();
     await expect(validateSheet('http://api.test', 't', CAMPAIGN_ID, {}, fakeFetch(404, {}))).rejects.toMatchObject({ status: 404 });
     await expect(fetchCharacters('http://api.test', 't', CAMPAIGN_ID, fakeFetch(200, { characters: [{ id: 'x' }] }))).rejects.toThrow();
+  });
+});
+
+describe('mudanças de personagem', () => {
+  const CAMPAIGN_ID = 'c0000000-0000-4000-8000-00000000000a';
+  const CHARACTER_ID = 'd0000000-0000-4000-8000-000000000001';
+  const DETAILS = { id: CHARACTER_ID, name: 'Kenji', kind: 'pc', visibility: 'public', ownedByMe: true, sheet: null, techniques: [] };
+
+  it('fetchCharacter lê o personagem de dentro de "character"', async () => {
+    const fetchFn = fakeFetch(200, { character: DETAILS });
+    await expect(fetchCharacter('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, fetchFn)).resolves.toEqual(DETAILS);
+    expect(fetchFn).toHaveBeenCalledWith(`http://api.test/campaigns/${CAMPAIGN_ID}/characters/${CHARACTER_ID}`, { headers: { Authorization: 'Bearer t' } });
+    await expect(fetchCharacter('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, fakeFetch(200, DETAILS))).rejects.toThrow();
+    await expect(fetchCharacter('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, fakeFetch(404, {}))).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('fetchChanges escapa os ids na URL e rejeita respostas fora do formato', async () => {
+    const fetchFn = fakeFetch(200, { changes: [] });
+    await expect(fetchChanges('http://api.test', 't', 'a/b', 'c?d', fetchFn)).resolves.toEqual([]);
+    expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns/a%2Fb/characters/c%3Fd/changes', { headers: { Authorization: 'Bearer t' } });
+    await expect(fetchChanges('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, fakeFetch(200, { changes: [{ id: 'x' }] }))).rejects.toThrow();
+    await expect(fetchChanges('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, fakeFetch(500, {}))).rejects.toMatchObject({ status: 500 });
+  });
+
+  it('applyChange envia a mudança e devolve o id, o motivo da recusa, ou "failed"', async () => {
+    const change = { sessionId: null, reason: 'Motivo', addTechniques: [], removeTechniqueIds: [CHARACTER_ID] };
+    const created = fakeFetch(201, { id: CHARACTER_ID });
+    await expect(applyChange('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, change, created)).resolves.toEqual({ id: CHARACTER_ID });
+    expect(created).toHaveBeenCalledWith(`http://api.test/campaigns/${CAMPAIGN_ID}/characters/${CHARACTER_ID}/changes`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' },
+      body: JSON.stringify(change),
+    });
+    await expect(applyChange('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, change, fakeFetch(400, { error: 'invalid_session' }))).resolves.toEqual({ error: 'invalid_session' });
+    await expect(applyChange('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, change, fakeFetch(400, { error: 'invalid_sheet', problems: ['p'] })))
+      .resolves.toEqual({ error: 'invalid_sheet', problems: ['p'] });
+    await expect(applyChange('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, change, fakeFetch(400, { error: 'invalid_body' }))).resolves.toEqual({ error: 'failed' });
+    const notJson = vi.fn<typeof fetch>(() => Promise.resolve(new Response('oops', { status: 502 })));
+    await expect(applyChange('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, change, notJson)).resolves.toEqual({ error: 'failed' });
+    await expect(applyChange('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, change, fakeFetch(201, { id: 'x' }))).rejects.toThrow();
   });
 });
