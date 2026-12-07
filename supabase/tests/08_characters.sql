@@ -127,7 +127,7 @@ select throws_ok(
 select throws_ok(
   $$ insert into public.character_techniques (character_id, campaign_id, entry_id, custom_name)
      values ('d0000000-0000-4000-8000-0000000000a2', 'fa000000-0000-4000-8000-00000000000a',
-             'ec000000-0000-4000-8000-000000000001', 'Técnica Alheia') $,
+             'ec000000-0000-4000-8000-000000000001', 'Técnica Alheia') $$,
   '42501', null, 'o jogador não cria técnica num personagem que não é dele');
 delete from public.characters where id = 'd0000000-0000-4000-8000-0000000000a2';
 reset role;
