@@ -187,19 +187,19 @@ As fichas existentes entram no sistema por uma **conversão única** para o sche
 create table campaign_documents (
   id           uuid primary key default gen_random_uuid(),
   campaign_id  uuid not null references campaigns(id) on delete cascade,
-  session_id   uuid,
-  kind         text not null,   -- 'session_notes', 'lore', 'script'
-  title        text not null,
-  content      text not null,
-  visibility   visibility not null default 'gm_only',
-  content_hash text not null,   -- detecta mudança para reindexar só o necessário
-  created_by   uuid not null references profiles(id),
-  updated_at   timestamptz not null default now(),
+  session_id   uuid not null,
+  content      text not null,   -- de 1 a 20 mil caracteres
+  created_by   uuid not null default auth.uid() references profiles(id),
+  created_at   timestamptz not null default now(),
   unique (id, campaign_id),     -- alvo das FKs compostas (ADR-42)
   foreign key (session_id, campaign_id)
-    references sessions(id, campaign_id)
+    references sessions(id, campaign_id) on delete cascade
 );
 ```
+
+Por enquanto a tabela guarda só as **anotações de sessão** (Fase 3). Qualquer membro envia; o jogador lê e apaga só as que enviou, e o mestre lê e apaga todas (ADR-53). Quem envia escolhe só a sessão e o texto: o autor e a data vêm do banco. Não há edição: quem errou apaga e envia de novo, e assim a anotação não muda depois que o mestre extraiu os eventos dela. Apagar a sessão apaga as anotações dela.
+
+Ficam para quando houver quem use: o tipo (`kind`: anotações, lore, roteiro) e a visibilidade, que chegam com os documentos de lore; o título; e o `content_hash`, que detecta mudança para reindexar só o necessário e chega com os chunks da busca semântica.
 
 Os documentos vêm antes de eventos e decisões porque as duas tabelas apontam para o documento de onde foram extraídas. As seções deste capítulo seguem a ordem em que as migrações precisam criar as tabelas.
 
@@ -353,7 +353,7 @@ Esta matriz é a especificação das políticas de RLS e a base dos testes de pe
 | `character_changes` | As dos personagens que ele vê | Todas | Registradas junto com cada mudança: o jogador nas do próprio PC, o mestre em qualquer personagem (ADR-54) |
 | `session_events`, `event_participants` | Aprovados e públicos | Todos | Mestre |
 | `campaign_rulings` | Aprovadas e públicas | Todas | Mestre |
-| `campaign_documents`, `campaign_chunks` | Públicos e as anotações que ele enviou | Todos | Qualquer membro envia anotações de sessão; o mestre escreve todos (ADR-53) |
+| `campaign_documents`, `campaign_chunks` | Públicos e as anotações que ele enviou | Todos | Qualquer membro envia anotações de sessão e apaga as que enviou, sem editar; o mestre escreve e apaga todos (ADR-53) |
 | `conversations`, `messages` | Só as próprias | Só as próprias | O dono da conversa |
 
 Além desta matriz, os testes cobrem o isolamento entre campanhas: um membro da campanha A não lê nenhuma linha da campanha B.

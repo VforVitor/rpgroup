@@ -3,6 +3,7 @@ import type { HonoJsonWebKey } from 'hono/utils/jwt/jws';
 import { createApp, type AppDeps } from '../src/app.ts';
 import type { Campaign, CreateCampaign, ListCampaigns, ListRulesets } from '../src/campaigns.ts';
 import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from '../src/invites.ts';
+import type { CreateNote, DeleteNote, ListNotes, Note } from '../src/notes.ts';
 import type { CreateSession, DeleteSession, ListSessions, Session } from '../src/sessions.ts';
 import type {
   ApplyChange,
@@ -74,6 +75,9 @@ const CHANGE: CharacterChange = {
   reason: 'Pontos da sessão 2', sheetBefore: null, sheetAfter: null,
   techniquesAdded: [{ name: 'Canhão', customName: 'Raijin', powerLevel: 2 }], techniquesRemoved: [],
 };
+const NOTE: Note = {
+  id: 'd4000000-0000-4000-8000-000000000001', content: 'Kenji aprendeu a Kaminari Dama.', createdAt: '2026-12-08T10:00:00+00:00', author: 'Carla', mine: true,
+};
 const SUMMARY: CharacterSummary = {
   id: CHARACTER_ID, name: 'Kenji', kind: 'pc', visibility: 'public', ownedByMe: true,
   techniques: [{ name: 'Canhão', customName: 'Kaminari Dama', powerLevel: 1 }],
@@ -92,6 +96,9 @@ type Overrides = {
   listSessions?: ListSessions;
   createSession?: CreateSession;
   deleteSession?: DeleteSession;
+  listNotes?: ListNotes;
+  createNote?: CreateNote;
+  deleteNote?: DeleteNote;
   getCampaignRuleset?: GetCampaignRuleset;
   createCharacter?: CreateCharacter;
   listCharacters?: ListCharacters;
@@ -114,6 +121,9 @@ function setup(overrides: Overrides = {}) {
   const listSessions = vi.fn(overrides.listSessions ?? (() => Promise.resolve([SESSION])));
   const createSession = vi.fn(overrides.createSession ?? (() => Promise.resolve({ id: SESSION.id })));
   const deleteSession = vi.fn(overrides.deleteSession ?? (() => Promise.resolve(true)));
+  const listNotes = vi.fn(overrides.listNotes ?? (() => Promise.resolve([NOTE])));
+  const createNote = vi.fn(overrides.createNote ?? (() => Promise.resolve({ id: NOTE.id })));
+  const deleteNote = vi.fn(overrides.deleteNote ?? (() => Promise.resolve(true)));
   const joinCampaign = vi.fn(overrides.joinCampaign ?? (() => Promise.resolve({ campaignId: CAMPAIGN.id })));
   const getCampaignRuleset = vi.fn(overrides.getCampaignRuleset ?? (() => Promise.resolve(NARUTO.name)));
   const createCharacter = vi.fn(overrides.createCharacter ?? (() => Promise.resolve({ id: CHARACTER_ID })));
@@ -144,6 +154,9 @@ function setup(overrides: Overrides = {}) {
     listSessions,
     createSession,
     deleteSession,
+    listNotes,
+    createNote,
+    deleteNote,
     isAllowedOrigin: overrides.isAllowedOrigin ?? createOriginMatcher(WEB_ORIGIN),
     commit: COMMIT,
   });
@@ -157,7 +170,7 @@ function setup(overrides: Overrides = {}) {
     });
   const del = (path: string, token?: string) =>
     app.request(path, { method: 'DELETE', headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  return { app, get, post, del, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign, createInvite, listInvites, revokeInvite, joinCampaign, getCampaignRuleset, createCharacter, listCharacters, deleteCharacter, listSessions, createSession, deleteSession, getCharacter, applyChange, listChanges };
+  return { app, get, post, del, getOwnProfile, searchRules, listRulesets, listCampaigns, createCampaign, createInvite, listInvites, revokeInvite, joinCampaign, getCampaignRuleset, createCharacter, listCharacters, deleteCharacter, listSessions, createSession, deleteSession, getCharacter, applyChange, listChanges, listNotes, createNote, deleteNote };
 }
 
 describe('GET /health', () => {
@@ -836,5 +849,101 @@ describe('CORS', () => {
     const staging = createOriginMatcher(WEB_ORIGIN, { project: 'rpgroup-web', scope: 'meu-time' });
     const res = await preflight('https://rpgroup-web-a1b2c3d4e-meu-time.vercel.app.evil.test', staging);
     expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+});
+
+describe('anotações de sessão (ADR-53)', () => {
+  const SESSION_ID = 'f1000000-0000-4000-8000-000000000002';
+  const base = `/campaigns/${CAMPAIGN.id}/sessions/${SESSION_ID}/notes`;
+
+  it('lista as anotações da sessão com o token do usuário', async () => {
+    const { get, listNotes } = setup();
+    const token = await makeToken(privateJwk);
+    expect(await (await get(base, token)).json()).toEqual({ notes: [NOTE] });
+    expect(listNotes).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id, SESSION_ID);
+  });
+
+  it('envia o texto sem os espaços das pontas', async () => {
+    const { post, createNote } = setup();
+    const token = await makeToken(privateJwk);
+    const res = await post(base, JSON.stringify({ content: '  Kenji aprendeu.\n ' }), token);
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: NOTE.id });
+    expect(createNote).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id, SESSION_ID, 'Kenji aprendeu.');
+  });
+
+  it('aceita 20 mil caracteres, mesmo escapados no JSON', async () => {
+    const { app, createNote } = setup();
+    const token = await makeToken(privateJwk);
+    const body = JSON.stringify({ content: 'é'.repeat(20000) }).replace(/é/g, '\\u00e9');
+    const res = await app.request(base, { method: 'POST', body, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } });
+    expect(res.status).toBe(201);
+    expect(createNote.mock.calls[0]?.[3]).toBe('é'.repeat(20000));
+  });
+
+  it.each([
+    ['sem texto', {}],
+    ['texto em branco', { content: '   ' }],
+    ['texto acima de 20 mil caracteres', { content: 'a'.repeat(20001) }],
+    ['texto que não é texto', { content: 42 }],
+    ['campo a mais', { content: 'Oi', createdBy: USER_ID }],
+  ])('recusa com 400: %s', async (_case, body) => {
+    const { post, createNote } = setup();
+    const res = await post(base, JSON.stringify(body), await makeToken(privateJwk));
+    expect(res.status).toBe(400);
+    expect(createNote).not.toHaveBeenCalled();
+  });
+
+  it('recusa corpo maior que 128 KB antes de ler', async () => {
+    const { post, createNote } = setup();
+    const res = await post(base, JSON.stringify({ content: 'a'.repeat(140 * 1024) }), await makeToken(privateJwk));
+    expect(res.status).toBe(413);
+    expect(createNote).not.toHaveBeenCalled();
+  });
+
+  it('quem não é membro recebe 403; sessão de outra campanha, 404', async () => {
+    const token = await makeToken(privateJwk);
+    const forbidden = setup({ createNote: () => Promise.resolve({ error: 'forbidden' }) });
+    expect((await forbidden.post(base, JSON.stringify({ content: 'Oi' }), token)).status).toBe(403);
+    const missing = setup({ createNote: () => Promise.resolve({ error: 'not_found' }) });
+    const res = await missing.post(base, JSON.stringify({ content: 'Oi' }), token);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'not_found' });
+  });
+
+  it('apaga com 204, e 404 quando não havia o que apagar', async () => {
+    const { del, deleteNote } = setup();
+    const token = await makeToken(privateJwk);
+    const path = `/campaigns/${CAMPAIGN.id}/notes/${NOTE.id}`;
+    expect((await del(path, token)).status).toBe(204);
+    expect(deleteNote).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id, NOTE.id);
+    const none = setup({ deleteNote: () => Promise.resolve(false) });
+    expect((await none.del(path, token)).status).toBe(404);
+  });
+
+  it('ids inválidos dão 404 e tudo exige login', async () => {
+    const { get, post, del, listNotes, createNote, deleteNote } = setup();
+    const token = await makeToken(privateJwk);
+    expect((await get(`/campaigns/x/sessions/${SESSION_ID}/notes`, token)).status).toBe(404);
+    expect((await get(`/campaigns/${CAMPAIGN.id}/sessions/x/notes`, token)).status).toBe(404);
+    expect((await post(`/campaigns/${CAMPAIGN.id}/sessions/x/notes`, JSON.stringify({ content: 'Oi' }), token)).status).toBe(404);
+    expect((await post(`/campaigns/x/sessions/${SESSION_ID}/notes`, JSON.stringify({ content: 'Oi' }), token)).status).toBe(404);
+    expect((await del(`/campaigns/${CAMPAIGN.id}/notes/x`, token)).status).toBe(404);
+    expect((await del(`/campaigns/x/notes/${NOTE.id}`, token)).status).toBe(404);
+    expect((await get(base)).status).toBe(401);
+    expect((await post(base, JSON.stringify({ content: 'Oi' }))).status).toBe(401);
+    expect((await del(`/campaigns/${CAMPAIGN.id}/notes/${NOTE.id}`)).status).toBe(401);
+    expect(listNotes).not.toHaveBeenCalled();
+    expect(createNote).not.toHaveBeenCalled();
+    expect(deleteNote).not.toHaveBeenCalled();
+  });
+
+  it('um erro ao enviar não leva o texto da anotação para o log', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { post } = setup({ createNote: () => Promise.reject(new Error('Falha ao enviar a anotação: 500')) });
+    const res = await post(base, JSON.stringify({ content: 'Segredo da mesa' }), await makeToken(privateJwk));
+    expect(res.status).toBe(500);
+    expect(error.mock.calls.flat().join(' ')).not.toContain('Segredo da mesa');
+    error.mockRestore();
   });
 });
