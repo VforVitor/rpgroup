@@ -85,7 +85,7 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 - [x] Um usuário cria uma campanha pela interface e vira o mestre dela; a tela lista as campanhas dele com o papel em cada uma.
 - [ ] Buscar por um nome (por exemplo, "Lâmina de Raios") devolve a entrada com o texto e a página do livro.
 - [ ] Buscar pelo nome personalizado de uma técnica de um personagem (por exemplo, "Kaminari Dama") devolve a definição do livro.
-- [ ] O custo de chakra é calculado pela regra geral, e as exceções guardam o valor próprio.
+- [x] O custo de chakra é calculado pela regra geral, e as exceções guardam o valor próprio.
 - [x] A validação da ficha recalcula vitalidade, chakra e os valores derivados e aponta divergências, incluindo os modificadores de aptidões como a Acuidade.
 - [ ] As fichas da mesa estão no sistema, validadas pelo schema.
 
