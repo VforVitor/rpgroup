@@ -123,16 +123,16 @@ select pg_temp.login_as('f0000000-0000-4000-8000-000000000002');
 select throws_ok(
   $$ insert into public.characters (campaign_id, kind, name)
      values ('fa000000-0000-4000-8000-00000000000a', 'pc', 'Jogador Criando') $$,
-  '42501', null, 'o jogador não cria personagem');
+  '42501', null, 'o jogador não cria PC sem ser o dono dele (ADR-49)');
 select throws_ok(
   $$ insert into public.character_techniques (character_id, campaign_id, entry_id, custom_name)
-     values ('d0000000-0000-4000-8000-0000000000a1', 'fa000000-0000-4000-8000-00000000000a',
-             'ec000000-0000-4000-8000-000000000001', 'Técnica Própria') $$,
-  '42501', null, 'o jogador não cria técnica, nem no próprio PC');
-delete from public.characters where id = 'd0000000-0000-4000-8000-0000000000a1';
+     values ('d0000000-0000-4000-8000-0000000000a2', 'fa000000-0000-4000-8000-00000000000a',
+             'ec000000-0000-4000-8000-000000000001', 'Técnica Alheia') $$,
+  '42501', null, 'o jogador não cria técnica num personagem que não é dele');
+delete from public.characters where id = 'd0000000-0000-4000-8000-0000000000a2';
 reset role;
-select is((select count(*)::int from public.characters where id = 'd0000000-0000-4000-8000-0000000000a1'), 1,
-  'o jogador não apaga personagem');
+select is((select count(*)::int from public.characters where id = 'd0000000-0000-4000-8000-0000000000a2'), 1,
+  'o jogador não apaga um personagem que não é dele');
 
 select pg_temp.login_as('f0000000-0000-4000-8000-000000000001');
 select lives_ok($$ delete from public.characters where id = 'd0000000-0000-4000-8000-0000000000a2' $$,
