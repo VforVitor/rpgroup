@@ -10,6 +10,8 @@
 --
 -- Personagens: Kenji (PC da Carla) e Ryuu Sombrio (NPC oculto) na Campanha A; Hana (PC da Ana) na B.
 --
+-- Anotações: a sessão 2 da Campanha A tem uma da Carla e uma do Bruno.
+--
 -- Ana e Bruno mostram o papel por campanha (ADR-06): a mesma pessoa é mestre numa e jogadora noutra.
 
 insert into auth.users (
@@ -94,3 +96,16 @@ insert into public.character_techniques (id, character_id, campaign_id, entry_id
    'c0000000-0000-4000-8000-00000000000a', 'e0000000-0000-4000-8000-000000000002', 'Sombra Venenosa', 2),
   ('d1000000-0000-4000-8000-000000000003', 'd0000000-0000-4000-8000-000000000003',
    'c0000000-0000-4000-8000-00000000000b', 'e0000000-0000-4000-8000-000000000002', 'Dança das Folhas', 1);
+
+-- Anotações da sessão 2 da Campanha A: uma da Carla e uma do Bruno. Cada um vê só a sua; a Ana,
+-- mestre, vê as duas (ADR-53).
+insert into public.campaign_documents (id, campaign_id, session_id, content, created_by)
+select d.id, s.campaign_id, s.id, d.content, d.created_by
+from public.sessions s
+cross join (values
+  ('d4000000-0000-4000-8000-000000000001'::uuid, 'a0000000-0000-4000-8000-000000000003'::uuid,
+   'Kenji enfrentou o Ryuu Sombrio na ponte e aprendeu a Kaminari Dama.'),
+  ('d4000000-0000-4000-8000-000000000002'::uuid, 'a0000000-0000-4000-8000-000000000002'::uuid,
+   'O grupo chegou à vila da névoa depois da luta na ponte.')
+) as d (id, created_by, content)
+where s.campaign_id = 'c0000000-0000-4000-8000-00000000000a' and s.number = 2;

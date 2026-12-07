@@ -12,6 +12,7 @@ import {
   supabaseListChanges,
   supabaseListCharacters,
 } from './characters.ts';
+import { supabaseCreateNote, supabaseDeleteNote, supabaseListNotes } from './notes.ts';
 import { createOriginMatcher } from './origins.ts';
 import { supabaseCreateSession, supabaseDeleteSession, supabaseListSessions } from './sessions.ts';
 import { supabaseGetOwnProfile } from './profiles.ts';
@@ -46,6 +47,9 @@ export function createAppFromEnv(env: Env) {
     listSessions: supabaseListSessions(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     createSession: supabaseCreateSession(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     deleteSession: supabaseDeleteSession(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    listNotes: supabaseListNotes(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    createNote: supabaseCreateNote(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    deleteNote: supabaseDeleteNote(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     isAllowedOrigin: createOriginMatcher(env.WEB_ORIGIN, preview),
     commit: env.RENDER_GIT_COMMIT ?? null,
   });

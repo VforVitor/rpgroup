@@ -6,6 +6,7 @@ import { requireUser, type AuthVariables } from './auth.ts';
 import type { CreateCampaign, ListCampaigns, ListRulesets } from './campaigns.ts';
 import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from './invites.ts';
 import type { ApplyChange, CreateCharacter, DeleteCharacter, GetCampaignRuleset, GetCharacter, ListChanges, ListCharacters } from './characters.ts';
+import type { CreateNote, DeleteNote, ListNotes } from './notes.ts';
 import type { CreateSession, DeleteSession, ListSessions } from './sessions.ts';
 import { systemFor } from './systems/index.ts';
 import type { GetOwnProfile } from './profiles.ts';
@@ -37,6 +38,9 @@ export type AppDeps = {
   listSessions: ListSessions;
   createSession: CreateSession;
   deleteSession: DeleteSession;
+  listNotes: ListNotes;
+  createNote: CreateNote;
+  deleteNote: DeleteNote;
   /** Diz se uma origem de navegador pode chamar a API (CORS). Ver `origins.ts`. */
   isAllowedOrigin: (origin: string) => boolean;
   /** Commit publicado, ou null fora do Render. */
@@ -93,6 +97,15 @@ const changeBody = z
     removeTechniqueIds: z.array(id).max(100).default([]),
   })
   .refine((c) => (c.sheet !== undefined && c.sheet !== null) || c.addTechniques.length > 0 || c.removeTechniqueIds.length > 0);
+
+/** Uma anotação de sessão: de 1 a 20 mil caracteres sem as pontas, o mesmo limite da tabela. */
+const noteBody = z.strictObject({ content: z.string().trim().min(1).max(20000) });
+
+/**
+ * 20 mil caracteres cabem em 128 KB mesmo no pior caso do JSON (cada caractere escapado como
+ * \uXXXX); maior que isso é recusado antes de ler.
+ */
+const MAX_NOTE_BYTES = 128 * 1024;
 
 /** Ficha e técnicas de um personagem cabem com folga em 64 KB. */
 const MAX_CHARACTER_BYTES = 64 * 1024;
@@ -343,6 +356,38 @@ export function createApp(deps: AppDeps) {
     const sessionId = id.safeParse(c.req.param('sessionId'));
     if (!campaignId.success || !sessionId.success) return c.json({ error: 'not_found' }, 404);
     const deleted = await deps.deleteSession(c.get('user'), campaignId.data, sessionId.data);
+    return deleted ? c.body(null, 204) : c.json({ error: 'not_found' }, 404);
+  });
+
+  // Anotações de sessão (ADR-53). Qualquer membro envia; o jogador vê e apaga só as que enviou, e
+  // o mestre vê e apaga todas (RLS). Não há edição. O conteúdo nunca vai para os logs.
+  const limitNote = bodyLimit({ maxSize: MAX_NOTE_BYTES, onError: (c) => c.json({ error: 'invalid_body' }, 413) });
+
+  app.get('/campaigns/:campaignId/sessions/:sessionId/notes', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const sessionId = id.safeParse(c.req.param('sessionId'));
+    if (!campaignId.success || !sessionId.success) return c.json({ error: 'not_found' }, 404);
+    return c.json({ notes: await deps.listNotes(c.get('user'), campaignId.data, sessionId.data) });
+  });
+
+  app.post('/campaigns/:campaignId/sessions/:sessionId/notes', auth, limitNote, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const sessionId = id.safeParse(c.req.param('sessionId'));
+    if (!campaignId.success || !sessionId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    if (!read.ok) return c.json({ error: 'invalid_body' }, 400);
+    const input = noteBody.safeParse(read.body);
+    if (!input.success) return c.json({ error: 'invalid_body' }, 400);
+    const result = await deps.createNote(c.get('user'), campaignId.data, sessionId.data, input.data.content);
+    if ('error' in result) return c.json({ error: result.error }, result.error === 'forbidden' ? 403 : 404);
+    return c.json(result, 201);
+  });
+
+  app.delete('/campaigns/:campaignId/notes/:noteId', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const noteId = id.safeParse(c.req.param('noteId'));
+    if (!campaignId.success || !noteId.success) return c.json({ error: 'not_found' }, 404);
+    const deleted = await deps.deleteNote(c.get('user'), campaignId.data, noteId.data);
     return deleted ? c.body(null, 204) : c.json({ error: 'not_found' }, 404);
   });
 
