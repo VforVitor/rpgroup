@@ -35,7 +35,7 @@ export function RuleSearch({ apiUrl, accessToken }: { apiUrl: string; accessToke
 
   return (
     <section aria-labelledby="busca-titulo">
-      <h2 id="busca-titulo">Livro</h2>
+      <h1 id="busca-titulo">Livro</h1>
       <form role="search" onSubmit={onSubmit}>
         <label>
           Buscar no livro

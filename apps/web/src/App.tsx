@@ -3,6 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { fetchMe, type Me } from './api.ts';
 import { Campaigns } from './Campaigns.tsx';
 import { RuleSearch } from './RuleSearch.tsx';
+import { paths, useRoute } from './router.ts';
 import { CODE_LENGTH, isCompleteCode, normalizeCode, normalizeEmail, sendCodeError, verifyCodeError } from './login.ts';
 
 type Props = { supabase: SupabaseClient; apiUrl: string };
@@ -22,7 +23,7 @@ export function App({ supabase, apiUrl }: Props) {
     };
   }, [supabase]);
 
-  if (session === undefined) return <p>Carregando…</p>;
+  if (session === undefined) return <p className="loading">Carregando…</p>;
   if (!session) return <LoginForm supabase={supabase} />;
   return <Home supabase={supabase} apiUrl={apiUrl} accessToken={session.access_token} />;
 }
@@ -76,8 +77,10 @@ function LoginForm({ supabase }: { supabase: SupabaseClient }) {
   }
 
   return (
-    <main>
+    <main className="login">
+      <p className="brand">Assistente de RPG</p>
       <h1>Entrar</h1>
+      <p>Sem senha: enviamos um código de 6 dígitos para o seu e-mail.</p>
       <form onSubmit={onSubmit}>
         {step === 'email' ? (
           <>
@@ -139,12 +142,33 @@ function Home({ supabase, apiUrl, accessToken }: { supabase: SupabaseClient; api
     return () => { active = false; };
   }, [apiUrl, accessToken]);
 
+  const route = useRoute();
+  const current = (page: string) => (route.page === page ? 'page' : undefined);
+
   return (
-    <main>
-      {failed ? <p role="alert">Não foi possível carregar o seu perfil.</p> : <h1>Olá, {me?.displayName ?? '…'}</h1>}
-      <button type="button" onClick={() => void supabase.auth.signOut()}>Sair</button>
-      <Campaigns apiUrl={apiUrl} accessToken={accessToken} />
-      <RuleSearch apiUrl={apiUrl} accessToken={accessToken} />
-    </main>
+    <div className="app">
+      <header className="topbar">
+        <p className="brand">Assistente de RPG</p>
+        {failed ? <p role="alert">Não foi possível carregar o seu perfil.</p> : <p className="who">Olá, {me?.displayName ?? '…'}</p>}
+        <button type="button" className="quiet" onClick={() => void supabase.auth.signOut()}>Sair</button>
+      </header>
+      {/* No celular, as abas ficam embaixo, ao alcance do polegar; em tela larga, no topo (styles.css). */}
+      <nav aria-label="Principal" className="tabs">
+        <a href={paths.campanhas} aria-current={current('campanhas')}>Campanhas</a>
+        <a href={paths.livro} aria-current={current('livro')}>Livro</a>
+      </nav>
+      <main className="page">
+        {route.page === 'campanhas' && <Campaigns apiUrl={apiUrl} accessToken={accessToken} />}
+        {route.page === 'livro' && <RuleSearch apiUrl={apiUrl} accessToken={accessToken} />}
+        {route.page === 'not_found' && (
+          <section aria-labelledby="nao-encontrada">
+            <h1 id="nao-encontrada">Página não encontrada</h1>
+            <p>
+              <a href={paths.campanhas}>Ir para as campanhas</a>
+            </p>
+          </section>
+        )}
+      </main>
+    </div>
   );
 }
