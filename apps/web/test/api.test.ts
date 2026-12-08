@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, applyChange, createNote, deleteNote, fetchNotes, fetchChanges, fetchCharacter, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
+import { ApiError, applyChange, createNote, deleteNote, extractNote, fetchNotes, fetchChanges, fetchCharacter, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
 
 const ME = { id: 'a0000000-0000-4000-8000-000000000001', displayName: 'Ana' };
 
@@ -215,5 +215,23 @@ describe('anotações de sessão', () => {
     await deleteNote('http://api.test', 't', 'a/b', 'c?d', fetchFn);
     expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns/a%2Fb/notes/c%3Fd', { method: 'DELETE', headers: { Authorization: 'Bearer t' } });
     await expect(deleteNote('http://api.test', 't', CAMPAIGN_ID, NOTE.id, fakeFetch(404, {}))).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('extractNote', () => {
+  const EVENT = { id: 'd5000000-0000-4000-8000-000000000001', description: 'Luta', participants: ['Kenji'], suggestedNames: ['Itachi'] };
+
+  it('envia o JWT, escapa os ids e devolve as propostas', async () => {
+    const fetchFn = fakeFetch(201, { summary: 'created', events: [EVENT] });
+    await expect(extractNote('http://api.test', 't', 'a/b', 'c?d', fetchFn)).resolves.toEqual({ summary: 'created', events: [EVENT] });
+    expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns/a%2Fb/notes/c%3Fd/extract', { method: 'POST', headers: { Authorization: 'Bearer t' } });
+  });
+
+  it('devolve o motivo conhecido, ou "failed"; rejeita sucesso fora do formato', async () => {
+    await expect(extractNote('http://api.test', 't', 'c', 'n', fakeFetch(429, { error: 'provider_limit' }))).resolves.toEqual({ error: 'provider_limit' });
+    await expect(extractNote('http://api.test', 't', 'c', 'n', fakeFetch(500, { error: 'internal_error' }))).resolves.toEqual({ error: 'failed' });
+    const notJson = vi.fn<typeof fetch>(() => Promise.resolve(new Response('oops', { status: 502 })));
+    await expect(extractNote('http://api.test', 't', 'c', 'n', notJson)).resolves.toEqual({ error: 'failed' });
+    await expect(extractNote('http://api.test', 't', 'c', 'n', fakeFetch(201, { summary: 'publicado', events: [] }))).rejects.toThrow();
   });
 });

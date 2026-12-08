@@ -379,3 +379,44 @@ export async function deleteNote(apiUrl: string, accessToken: string, campaignId
   });
   if (!res.ok) throw new ApiError(res.status);
 }
+
+const extractedSchema = z.object({
+  summary: z.enum(['created', 'replaced', 'kept_approved', 'none']),
+  events: z.array(
+    z.object({ id: z.uuid(), description: z.string(), participants: z.array(z.string()), suggestedNames: z.array(z.string()) }),
+  ),
+});
+export type Extracted = z.infer<typeof extractedSchema>;
+
+/** Por que a extração não aconteceu: o que a tela precisa para explicar ao mestre. */
+export type ExtractFailure =
+  | 'not_configured'
+  | 'provider_limit'
+  | 'provider_unavailable'
+  | 'provider_failed'
+  | 'invalid_output'
+  | 'forbidden'
+  | 'not_found'
+  | 'failed';
+
+const extractFailureSchema = z.object({
+  error: z.enum(['not_configured', 'provider_limit', 'provider_unavailable', 'provider_failed', 'invalid_output', 'forbidden', 'not_found']),
+});
+
+/** Pede a extração de uma anotação (só o mestre). Tudo o que voltar nasce proposto (ADR-22, ADR-33). */
+export async function extractNote(
+  apiUrl: string,
+  accessToken: string,
+  campaignId: string,
+  noteId: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<Extracted | { error: ExtractFailure }> {
+  const res = await fetchFn(`${apiUrl}/campaigns/${encodeURIComponent(campaignId)}/notes/${encodeURIComponent(noteId)}/extract`, {
+    method: 'POST',
+    headers: auth(accessToken),
+  });
+  const body: unknown = await res.json().catch(() => null);
+  if (res.ok) return extractedSchema.parse(body);
+  const failure = extractFailureSchema.safeParse(body);
+  return { error: failure.success ? failure.data.error : 'failed' };
+}
