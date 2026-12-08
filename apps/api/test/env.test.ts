@@ -53,6 +53,19 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...base, DEPLOY_ENV: 'staging', VERCEL_PREVIEW_SCOPE: 'meu-time' })).toThrow(/VERCEL_PREVIEW_PROJECT/);
   });
 
+  const LLM = { LLM_API_URL: 'https://api.cloudflare.com/client/v4/accounts/abc/ai/v1/', LLM_API_KEY: 'token-secreto', LLM_MODEL: '@cf/openai/gpt-oss-120b' };
+
+  it('aceita o provedor de LLM completo, sem a barra final do endereço', () => {
+    expect(parseEnv({ ...base, ...LLM })).toMatchObject({ ...LLM, LLM_API_URL: 'https://api.cloudflare.com/client/v4/accounts/abc/ai/v1' });
+    expect(parseEnv(base)).not.toHaveProperty('LLM_API_URL');
+  });
+
+  it.each([['LLM_API_URL'], ['LLM_API_KEY'], ['LLM_MODEL']])('recusa o provedor de LLM sem %s, sem mostrar o token', (missing) => {
+    const partial = Object.fromEntries(Object.entries(LLM).filter(([key]) => key !== missing));
+    expect(() => parseEnv({ ...base, ...partial })).toThrow(/LLM_API_URL/);
+    expect(() => parseEnv({ ...base, ...partial })).not.toThrow(/token-secreto/);
+  });
+
   it.each([
     ['ambiente desconhecido', { DEPLOY_ENV: 'prod' }, /DEPLOY_ENV/],
     ['projeto com caracteres de regex', { DEPLOY_ENV: 'staging', VERCEL_PREVIEW_PROJECT: 'a.*', VERCEL_PREVIEW_SCOPE: 'meu-time' }, /VERCEL_PREVIEW_PROJECT/],

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
@@ -6,6 +7,9 @@ import { requireUser, type AuthVariables } from './auth.ts';
 import type { CreateCampaign, ListCampaigns, ListRulesets } from './campaigns.ts';
 import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from './invites.ts';
 import type { ApplyChange, CreateCharacter, DeleteCharacter, GetCampaignRuleset, GetCharacter, ListChanges, ListCharacters } from './characters.ts';
+import { buildMessages, matchParticipants, parseExtraction } from './extraction.ts';
+import type { ExtractionStore } from './extraction-store.ts';
+import type { ChatClient } from './llm.ts';
 import type { CreateNote, DeleteNote, ListNotes } from './notes.ts';
 import type { CreateSession, DeleteSession, ListSessions } from './sessions.ts';
 import { systemFor } from './systems/index.ts';
@@ -41,6 +45,11 @@ export type AppDeps = {
   listNotes: ListNotes;
   createNote: CreateNote;
   deleteNote: DeleteNote;
+  /** O provedor de LLM da extração (ADR-52), ou null quando não está configurado. */
+  llm: ChatClient | null;
+  extraction: ExtractionStore;
+  /** O código que delimita os dados no prompt; muda a cada chamada. Injetável para os testes. */
+  newBoundary?: () => string;
   /** Diz se uma origem de navegador pode chamar a API (CORS). Ver `origins.ts`. */
   isAllowedOrigin: (origin: string) => boolean;
   /** Commit publicado, ou null fora do Render. */
@@ -389,6 +398,82 @@ export function createApp(deps: AppDeps) {
     if (!campaignId.success || !noteId.success) return c.json({ error: 'not_found' }, 404);
     const deleted = await deps.deleteNote(c.get('user'), campaignId.data, noteId.data);
     return deleted ? c.body(null, 204) : c.json({ error: 'not_found' }, 404);
+  });
+
+  // Extração de uma anotação (ADR-22, ADR-52, ADR-53). Só o mestre pede, e a gravação roda com o
+  // JWT dele. Tudo nasce proposto, e os eventos nascem ocultos (ADR-33). Uma falha do provedor
+  // não perde a anotação e não é repetida sozinha: o mestre tenta de novo quando quiser. O log
+  // registra ids, tokens, duração e o resultado, nunca o texto.
+  const newBoundary = deps.newBoundary ?? (() => randomUUID().replaceAll('-', ''));
+  const PROVIDER_ERRORS = {
+    rate_limited: { status: 429, error: 'provider_limit' },
+    unavailable: { status: 503, error: 'provider_unavailable' },
+    failed: { status: 502, error: 'provider_failed' },
+  } as const;
+
+  app.post('/campaigns/:campaignId/notes/:noteId/extract', auth, limitBody, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const noteId = id.safeParse(c.req.param('noteId'));
+    if (!campaignId.success || !noteId.success) return c.json({ error: 'not_found' }, 404);
+    if (deps.llm === null) return c.json({ error: 'not_configured' }, 503);
+    const llm = deps.llm;
+    const user = c.get('user');
+
+    const role = await deps.extraction.getRole(user, campaignId.data);
+    if (role === null) return c.json({ error: 'not_found' }, 404);
+    if (role !== 'gm') return c.json({ error: 'forbidden' }, 403);
+    const note = await deps.extraction.getNote(user, campaignId.data, noteId.data);
+    if (note === null) return c.json({ error: 'not_found' }, 404);
+    const characters = await deps.extraction.listCharacters(user, campaignId.data);
+
+    const started = performance.now();
+    const result = await llm.complete(buildMessages(note, characters.map((ch) => ch.name), newBoundary()));
+    const log = (outcome: string, extra: Record<string, unknown> = {}) => {
+      console.info(JSON.stringify({
+        level: 'info',
+        event: 'extraction',
+        campaignId: campaignId.data,
+        noteId: noteId.data,
+        model: llm.model,
+        outcome,
+        durationMs: Math.round(performance.now() - started),
+        ...(result.ok ? { promptTokens: result.usage.promptTokens, completionTokens: result.usage.completionTokens } : {}),
+        ...extra,
+      }));
+    };
+
+    if (!result.ok) {
+      const { status, error } = PROVIDER_ERRORS[result.error];
+      log(error);
+      return c.json({ error }, status);
+    }
+    const extraction = parseExtraction(result.content);
+    if (extraction === null) {
+      log('invalid_output');
+      return c.json({ error: 'invalid_output' }, 502);
+    }
+
+    const events = matchParticipants(extraction.events, characters);
+    const saved = await deps.extraction.save(user, noteId.data, extraction.summary, events);
+    if ('error' in saved) {
+      log('not_found');
+      return c.json({ error: 'not_found' }, 404);
+    }
+    log('saved', { events: events.length, suggestions: events.reduce((n, e) => n + e.suggestedNames.length, 0), summary: saved.summary });
+
+    const nameOf = new Map(characters.map((ch) => [ch.id, ch.name]));
+    return c.json(
+      {
+        summary: saved.summary,
+        events: events.map((e, index) => ({
+          id: saved.eventIds[index],
+          description: e.description,
+          participants: e.characterIds.map((characterId) => nameOf.get(characterId)),
+          suggestedNames: e.suggestedNames,
+        })),
+      },
+      201,
+    );
   });
 
   app.notFound((c) => c.json({ error: 'not_found' }, 404));

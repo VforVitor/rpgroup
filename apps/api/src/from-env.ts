@@ -1,4 +1,4 @@
-import { createApp } from './app.ts';
+import { createApp, type AppDeps } from './app.ts';
 import { cachedJwks } from './auth.ts';
 import { supabaseCreateCampaign, supabaseListCampaigns, supabaseListRulesets } from './campaigns.ts';
 import type { Env } from './env.ts';
@@ -12,20 +12,22 @@ import {
   supabaseListChanges,
   supabaseListCharacters,
 } from './characters.ts';
+import { supabaseExtractionStore } from './extraction-store.ts';
+import { openAiCompatibleClient } from './llm.ts';
 import { supabaseCreateNote, supabaseDeleteNote, supabaseListNotes } from './notes.ts';
 import { createOriginMatcher } from './origins.ts';
 import { supabaseCreateSession, supabaseDeleteSession, supabaseListSessions } from './sessions.ts';
 import { supabaseGetOwnProfile } from './profiles.ts';
 import { supabaseSearchRules } from './rules.ts';
 
-/** Monta a API com as dependências reais, a partir do ambiente já validado. */
-export function createAppFromEnv(env: Env) {
+/** As dependências reais da API, a partir do ambiente já validado. */
+export function depsFromEnv(env: Env): AppDeps {
   const authUrl = `${env.SUPABASE_URL}/auth/v1`;
   const preview =
     env.VERCEL_PREVIEW_PROJECT && env.VERCEL_PREVIEW_SCOPE
       ? { project: env.VERCEL_PREVIEW_PROJECT, scope: env.VERCEL_PREVIEW_SCOPE }
       : undefined;
-  return createApp({
+  return {
     keys: cachedJwks(`${authUrl}/.well-known/jwks.json`),
     issuer: authUrl,
     getOwnProfile: supabaseGetOwnProfile(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
@@ -50,7 +52,17 @@ export function createAppFromEnv(env: Env) {
     listNotes: supabaseListNotes(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     createNote: supabaseCreateNote(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     deleteNote: supabaseDeleteNote(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    llm:
+      env.LLM_API_URL && env.LLM_API_KEY && env.LLM_MODEL
+        ? openAiCompatibleClient({ url: env.LLM_API_URL, apiKey: env.LLM_API_KEY, model: env.LLM_MODEL })
+        : null,
+    extraction: supabaseExtractionStore(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     isAllowedOrigin: createOriginMatcher(env.WEB_ORIGIN, preview),
     commit: env.RENDER_GIT_COMMIT ?? null,
-  });
+  };
+}
+
+/** Monta a API com as dependências reais. */
+export function createAppFromEnv(env: Env) {
+  return createApp(depsFromEnv(env));
 }

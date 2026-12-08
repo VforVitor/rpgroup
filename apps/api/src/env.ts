@@ -16,12 +16,21 @@ const envSchema = z
     VERCEL_PREVIEW_SCOPE: z.string().regex(SLUG).optional(),
     // Commit publicado, preenchido pelo Render. O smoke test confere a versão no /health.
     RENDER_GIT_COMMIT: z.string().regex(/^[0-9a-f]{7,40}$/).optional(),
+    // Provedor de LLM no formato da OpenAI (ADR-52): o endereço até /v1, o token e o modelo. Os três
+    // juntos ou nenhum; sem eles, a API sobe e só a extração responde que não está configurada.
+    LLM_API_URL: z.url().transform((url) => url.replace(/\/+$/, '')).optional(),
+    LLM_API_KEY: z.string().min(1).optional(),
+    LLM_MODEL: z.string().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     const hasProject = env.VERCEL_PREVIEW_PROJECT !== undefined;
     const hasScope = env.VERCEL_PREVIEW_SCOPE !== undefined;
     if (hasProject !== hasScope) {
       ctx.addIssue({ code: 'custom', path: [hasProject ? 'VERCEL_PREVIEW_SCOPE' : 'VERCEL_PREVIEW_PROJECT'], message: 'obrigatória junto com a outra' });
+    }
+    const llm = [env.LLM_API_URL, env.LLM_API_KEY, env.LLM_MODEL].filter((v) => v !== undefined).length;
+    if (llm !== 0 && llm !== 3) {
+      ctx.addIssue({ code: 'custom', path: ['LLM_API_URL'], message: 'LLM_API_URL, LLM_API_KEY e LLM_MODEL vão juntas' });
     }
     if (env.DEPLOY_ENV === 'production' && (hasProject || hasScope)) {
       // Produção aceita só a origem exata do frontend.

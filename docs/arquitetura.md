@@ -431,6 +431,16 @@ Participantes citados pelo nome que não correspondem a nenhum personagem existe
 
 Este fluxo é um **caminho de escrita alimentado por um LLM**. Um texto malicioso nas anotações poderia induzir propostas erradas, como um segredo marcado como público. A defesa é a aprovação do mestre, que por isso precisa ser uma revisão de verdade.
 
+Como a extração funciona (`POST /campaigns/:id/notes/:noteId/extract`, só o mestre):
+
+1. A API confere que quem pede é o mestre da campanha, lê a anotação e os personagens que ele vê (inclusive os NPCs ocultos), tudo com o JWT dele.
+2. O prompt tem as instruções fixas na mensagem de sistema. A anotação e os nomes dos personagens entram na mensagem do usuário como **dado**, entre marcadores com um código aleatório que muda a cada chamada: quem escreveu a anotação não tem como fechar o bloco e escrever fora dele. Os nomes vão como JSON.
+3. A resposta passa por um schema Zod **estrito** (resumo e eventos, cada evento com a descrição e os nomes dos participantes). Um campo a mais, como uma visibilidade ou um status pedidos por uma instrução escondida, invalida a resposta inteira, e nada é gravado.
+4. Os nomes são ligados aos personagens sem diferença de maiúsculas, acentos e espaços. Um nome que não corresponde a nenhum personagem, ou que corresponde a mais de um, vira sugestão.
+5. Tudo é gravado pela função `save_extraction` (3.5), numa transação, com o JWT do mestre.
+
+O provedor é a Cloudflare Workers AI (ADR-52), com um cliente `fetch` no formato da OpenAI; endereço, token e modelo vêm de `LLM_API_URL`, `LLM_API_KEY` e `LLM_MODEL`. Sem eles, a API sobe e a extração responde que não está configurada. Uma falha do provedor (limite do plano, fora do ar, resposta inválida) volta para o mestre com uma mensagem própria; a anotação não muda, e nada repete a chamada sozinho. O log de cada extração registra ids, modelo, tokens, duração e o resultado, nunca o texto da anotação nem o da resposta.
+
 ### 5.3 Fichas de personagem
 
 Fichas novas são criadas por formulário, seguindo o schema do módulo do sistema. As fichas existentes são convertidas uma única vez, à mão ou com ajuda de um LLM, sempre validadas pelo schema. O PDF das fichas atuais não tem campos de formulário, e um importador robusto custaria mais que a conversão de poucas fichas (ADR-31).

@@ -1,6 +1,7 @@
 # Blueprint do Render: os dois serviços da API (ADR-40, ADR-41, ADR-45).
 # Os deploys partem só do workflow de deploy, depois das migrações: nada de deploy automático no push.
 # Valores com `sync: false` são pedidos pelo Render na criação e nunca ficam no repositório.
+# LLM_*: o provedor de LLM da extração (ADR-52), Cloudflare Workers AI; o token tem só a permissão da Workers AI.
 services:
   - type: web
     name: rpgroup-api-staging
@@ -27,6 +28,12 @@ services:
         sync: false
       - key: VERCEL_PREVIEW_SCOPE
         sync: false
+      - key: LLM_API_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false
 
   - type: web
     name: rpgroup-api
@@ -48,4 +55,10 @@ services:
       - key: SUPABASE_PUBLISHABLE_KEY
         sync: false
       - key: WEB_ORIGIN
+        sync: false
+      - key: LLM_API_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
         sync: false
