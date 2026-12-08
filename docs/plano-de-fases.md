@@ -117,7 +117,7 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 
 *Anotações e extração*
 
-- [ ] Qualquer membro envia as anotações de uma sessão. A anotação de um jogador fica visível só para ele e para o mestre (ADR-53).
+- [x] Qualquer membro envia as anotações de uma sessão. A anotação de um jogador fica visível só para ele e para o mestre (ADR-53).
 - [ ] O mestre escolhe uma anotação e pede a extração (ADR-52), que roda com o JWT dele e propõe eventos, com os participantes ligados aos personagens da campanha, e um resumo da sessão. Toda saída passa pelo schema antes de ser gravada; uma saída inválida não grava nada.
 - [ ] Tudo o que a extração propõe nasce `proposed`, e os eventos nascem `gm_only` (ADR-33). Nenhuma proposta aparece para os jogadores antes da aprovação.
 - [ ] Um participante citado que não corresponde a nenhum personagem aparece para o mestre como sugestão de NPC e nunca é criado sozinho.

@@ -1,5 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { createSession, deleteSession, fetchSessions, type Session } from './api.ts';
+import { NotesView } from './Notes.tsx';
 
 type Props = { apiUrl: string; accessToken: string; campaignId: string; campaignName: string; isGm: boolean };
 
@@ -9,7 +10,10 @@ function formatDate(iso: string): string {
   return `${day ?? ''}/${month ?? ''}/${year ?? ''}`;
 }
 
-/** As sessões de uma campanha. Todos os membros veem; só o mestre cria e exclui. */
+/**
+ * As sessões de uma campanha. Todos os membros veem e enviam anotações (ADR-53); só o mestre cria
+ * e exclui sessões.
+ */
 export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, isGm }: Props) {
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -17,6 +21,7 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
   const [playedOn, setPlayedOn] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [notesOf, setNotesOf] = useState<string | null>(null);
 
   // O número sugerido é o seguinte ao da sessão mais recente.
   function show(list: Session[]) {
@@ -71,7 +76,10 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
           {sessions.map((s) => (
             <li key={s.id}>
               Sessão {s.number}
-              {s.playedOn ? ` · ${formatDate(s.playedOn)}` : ''}
+              {s.playedOn ? ` · ${formatDate(s.playedOn)}` : ''}{' '}
+              <button type="button" aria-expanded={notesOf === s.id} onClick={() => { setNotesOf((current) => (current === s.id ? null : s.id)); }}>
+                Anotações
+              </button>
               {isGm &&
                 (confirming === s.id ? (
                   <>
@@ -85,6 +93,9 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
                     <button type="button" onClick={() => { setConfirming(s.id); }}>Excluir</button>
                   </>
                 ))}
+              {notesOf === s.id && (
+                <NotesView apiUrl={apiUrl} accessToken={accessToken} campaignId={campaignId} sessionId={s.id} sessionNumber={s.number} isGm={isGm} />
+              )}
             </li>
           ))}
         </ul>

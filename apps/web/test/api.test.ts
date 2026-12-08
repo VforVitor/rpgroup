@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, applyChange, fetchChanges, fetchCharacter, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
+import { ApiError, applyChange, createNote, deleteNote, fetchNotes, fetchChanges, fetchCharacter, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
 
 const ME = { id: 'a0000000-0000-4000-8000-000000000001', displayName: 'Ana' };
 
@@ -180,5 +180,40 @@ describe('mudanças de personagem', () => {
     const notJson = vi.fn<typeof fetch>(() => Promise.resolve(new Response('oops', { status: 502 })));
     await expect(applyChange('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, change, notJson)).resolves.toEqual({ error: 'failed' });
     await expect(applyChange('http://api.test', 't', CAMPAIGN_ID, CHARACTER_ID, change, fakeFetch(201, { id: 'x' }))).rejects.toThrow();
+  });
+});
+
+describe('anotações de sessão', () => {
+  const CAMPAIGN_ID = 'c0000000-0000-4000-8000-00000000000a';
+  const SESSION_ID = 'f1000000-0000-4000-8000-000000000002';
+  const NOTE = { id: 'd4000000-0000-4000-8000-000000000001', content: 'Oi', createdAt: '2026-12-08T12:00:00+00:00', author: 'Carla', mine: true };
+
+  it('fetchNotes escapa os ids, envia o JWT e rejeita respostas fora do formato', async () => {
+    const fetchFn = fakeFetch(200, { notes: [NOTE] });
+    await expect(fetchNotes('http://api.test', 't', 'a/b', 'c?d', fetchFn)).resolves.toEqual([NOTE]);
+    expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns/a%2Fb/sessions/c%3Fd/notes', { headers: { Authorization: 'Bearer t' } });
+    await expect(fetchNotes('http://api.test', 't', CAMPAIGN_ID, SESSION_ID, fakeFetch(200, { notes: [{ id: 'x' }] }))).rejects.toThrow();
+    await expect(fetchNotes('http://api.test', 't', CAMPAIGN_ID, SESSION_ID, fakeFetch(500, {}))).rejects.toMatchObject({ status: 500 });
+  });
+
+  it('createNote envia o texto e devolve o id, ou o motivo da recusa', async () => {
+    const created = fakeFetch(201, { id: NOTE.id });
+    await expect(createNote('http://api.test', 't', CAMPAIGN_ID, SESSION_ID, 'Oi', created)).resolves.toEqual({ id: NOTE.id });
+    expect(created).toHaveBeenCalledWith(`http://api.test/campaigns/${CAMPAIGN_ID}/sessions/${SESSION_ID}/notes`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: 'Oi' }),
+    });
+    await expect(createNote('http://api.test', 't', CAMPAIGN_ID, SESSION_ID, 'Oi', fakeFetch(403, {}))).resolves.toEqual({ error: 'forbidden' });
+    await expect(createNote('http://api.test', 't', CAMPAIGN_ID, SESSION_ID, 'Oi', fakeFetch(404, {}))).resolves.toEqual({ error: 'not_found' });
+    await expect(createNote('http://api.test', 't', CAMPAIGN_ID, SESSION_ID, 'Oi', fakeFetch(400, {}))).resolves.toEqual({ error: 'failed' });
+    await expect(createNote('http://api.test', 't', CAMPAIGN_ID, SESSION_ID, 'Oi', fakeFetch(201, { id: 'x' }))).rejects.toThrow();
+  });
+
+  it('deleteNote escapa os ids e lança ApiError quando a API recusa', async () => {
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
+    await deleteNote('http://api.test', 't', 'a/b', 'c?d', fetchFn);
+    expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns/a%2Fb/notes/c%3Fd', { method: 'DELETE', headers: { Authorization: 'Bearer t' } });
+    await expect(deleteNote('http://api.test', 't', CAMPAIGN_ID, NOTE.id, fakeFetch(404, {}))).rejects.toBeInstanceOf(ApiError);
   });
 });

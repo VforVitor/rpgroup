@@ -338,3 +338,44 @@ export async function applyChange(
   const failure = changeFailureSchema.safeParse(body);
   return failure.success ? failure.data : { error: 'failed' };
 }
+
+const noteSchema = z.object({ id: z.uuid(), content: z.string(), createdAt: z.string(), author: z.string().nullable(), mine: z.boolean() });
+export type Note = z.infer<typeof noteSchema>;
+
+const notesUrl = (apiUrl: string, campaignId: string, sessionId: string) =>
+  `${sessionsUrl(apiUrl, campaignId)}/${encodeURIComponent(sessionId)}/notes`;
+
+/** As anotações da sessão que o usuário vê: o mestre vê todas; o jogador, só as que enviou (ADR-53). */
+export async function fetchNotes(apiUrl: string, accessToken: string, campaignId: string, sessionId: string, fetchFn: typeof fetch = fetch): Promise<Note[]> {
+  const res = await fetchFn(notesUrl(apiUrl, campaignId, sessionId), { headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+  return z.object({ notes: z.array(noteSchema) }).parse(await res.json()).notes;
+}
+
+/** Envia uma anotação em nome do usuário. Devolve o id, ou por que a API recusou. */
+export async function createNote(
+  apiUrl: string,
+  accessToken: string,
+  campaignId: string,
+  sessionId: string,
+  content: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ id: string } | { error: 'forbidden' | 'not_found' | 'failed' }> {
+  const res = await fetchFn(notesUrl(apiUrl, campaignId, sessionId), {
+    method: 'POST',
+    headers: { ...auth(accessToken), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content }),
+  });
+  if (res.status === 403) return { error: 'forbidden' };
+  if (res.status === 404) return { error: 'not_found' };
+  if (!res.ok) return { error: 'failed' };
+  return z.object({ id: z.uuid() }).parse(await res.json());
+}
+
+export async function deleteNote(apiUrl: string, accessToken: string, campaignId: string, noteId: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  const res = await fetchFn(`${apiUrl}/campaigns/${encodeURIComponent(campaignId)}/notes/${encodeURIComponent(noteId)}`, {
+    method: 'DELETE',
+    headers: auth(accessToken),
+  });
+  if (!res.ok) throw new ApiError(res.status);
+}
