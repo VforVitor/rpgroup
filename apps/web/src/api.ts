@@ -420,3 +420,91 @@ export async function extractNote(
   const failure = extractFailureSchema.safeParse(body);
   return { error: failure.success ? failure.data.error : 'failed' };
 }
+
+const reviewStatus = z.enum(['proposed', 'approved', 'rejected']);
+const recordSchema = z.object({
+  summary: z.object({ content: z.string(), status: reviewStatus }).nullable(),
+  events: z.array(
+    z.object({
+      id: z.uuid(),
+      description: z.string(),
+      status: reviewStatus,
+      visibility: z.enum(['public', 'gm_only']),
+      participants: z.array(z.object({ id: z.uuid(), name: z.string() })),
+      suggestedNames: z.array(z.string()),
+      sourceAuthor: z.string().nullable(),
+    }),
+  ),
+});
+export type SessionRecord = z.infer<typeof recordSchema>;
+export type RecordEvent = SessionRecord['events'][number];
+
+/**
+ * O registro de uma sessão: o resumo e os eventos. O RLS decide o que vem: o mestre recebe as
+ * propostas e as sugestões; o jogador, só o resumo aprovado e os eventos aprovados e públicos.
+ */
+export async function fetchRecord(apiUrl: string, accessToken: string, campaignId: string, sessionId: string, fetchFn: typeof fetch = fetch): Promise<SessionRecord> {
+  const res = await fetchFn(`${sessionsUrl(apiUrl, campaignId)}/${encodeURIComponent(sessionId)}/record`, { headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+  return recordSchema.parse(await res.json());
+}
+
+/** Uma mudança da fila de aprovação. Lança ApiError quando a API recusa. */
+async function review(apiUrl: string, accessToken: string, method: string, path: string, body: unknown, fetchFn: typeof fetch): Promise<Response> {
+  const res = await fetchFn(`${apiUrl}${path}`, {
+    method,
+    headers: body === undefined ? auth(accessToken) : { ...auth(accessToken), 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  if (!res.ok) throw new ApiError(res.status);
+  return res;
+}
+
+const eventPath = (campaignId: string, eventId: string) => `/campaigns/${encodeURIComponent(campaignId)}/events/${encodeURIComponent(eventId)}`;
+const summaryPath = (campaignId: string, sessionId: string) =>
+  `/campaigns/${encodeURIComponent(campaignId)}/sessions/${encodeURIComponent(sessionId)}/summary`;
+
+export type EventChange = { description?: string; visibility?: 'public' | 'gm_only'; status?: 'proposed' | 'approved' };
+export type SummaryChange = { content?: string; status?: 'proposed' | 'approved' };
+
+export async function updateEvent(apiUrl: string, accessToken: string, campaignId: string, eventId: string, change: EventChange, fetchFn: typeof fetch = fetch) {
+  await review(apiUrl, accessToken, 'PATCH', eventPath(campaignId, eventId), change, fetchFn);
+}
+
+/** Descartar uma proposta a apaga (decisão do mestre da mesa). */
+export async function deleteEvent(apiUrl: string, accessToken: string, campaignId: string, eventId: string, fetchFn: typeof fetch = fetch) {
+  await review(apiUrl, accessToken, 'DELETE', eventPath(campaignId, eventId), undefined, fetchFn);
+}
+
+export async function addParticipant(apiUrl: string, accessToken: string, campaignId: string, eventId: string, characterId: string, fetchFn: typeof fetch = fetch) {
+  await review(apiUrl, accessToken, 'POST', `${eventPath(campaignId, eventId)}/participants`, { characterId }, fetchFn);
+}
+
+export async function removeParticipant(apiUrl: string, accessToken: string, campaignId: string, eventId: string, characterId: string, fetchFn: typeof fetch = fetch) {
+  await review(apiUrl, accessToken, 'DELETE', `${eventPath(campaignId, eventId)}/participants/${encodeURIComponent(characterId)}`, undefined, fetchFn);
+}
+
+/** Liga a sugestão a um personagem, ou cria um NPC público com o nome quando characterId é null. */
+export async function resolveSuggestion(
+  apiUrl: string,
+  accessToken: string,
+  campaignId: string,
+  eventId: string,
+  name: string,
+  characterId: string | null,
+  fetchFn: typeof fetch = fetch,
+) {
+  await review(apiUrl, accessToken, 'POST', `${eventPath(campaignId, eventId)}/suggestions/resolve`, { name, characterId }, fetchFn);
+}
+
+export async function discardSuggestion(apiUrl: string, accessToken: string, campaignId: string, eventId: string, name: string, fetchFn: typeof fetch = fetch) {
+  await review(apiUrl, accessToken, 'POST', `${eventPath(campaignId, eventId)}/suggestions/discard`, { name }, fetchFn);
+}
+
+export async function updateSummary(apiUrl: string, accessToken: string, campaignId: string, sessionId: string, change: SummaryChange, fetchFn: typeof fetch = fetch) {
+  await review(apiUrl, accessToken, 'PATCH', summaryPath(campaignId, sessionId), change, fetchFn);
+}
+
+export async function deleteSummary(apiUrl: string, accessToken: string, campaignId: string, sessionId: string, fetchFn: typeof fetch = fetch) {
+  await review(apiUrl, accessToken, 'DELETE', summaryPath(campaignId, sessionId), undefined, fetchFn);
+}
