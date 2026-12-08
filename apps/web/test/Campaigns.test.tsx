@@ -29,7 +29,6 @@ function stubApi(routes: { campaigns: Reply[]; rulesets?: Reply; create?: Reply 
       return respond(await (routes.create ?? { status: 201, body: { id: NEW_ID } }));
     }
     if (url === `${API_URL}/campaigns`) return respond((queue.length > 1 ? queue.shift() : queue[0]) as Reply);
-    if (url.endsWith('/rulings')) return respond({ body: { rulings: [] } });
     throw new Error(`rota inesperada: ${url}`);
   });
   vi.stubGlobal('fetch', fetchFn);
@@ -51,23 +50,14 @@ describe('Campaigns', () => {
     render(<Campaigns apiUrl={API_URL} accessToken={TOKEN} />);
 
     const list = await screen.findByRole('list', { name: 'Suas campanhas' });
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Campanha A · Mestre · Naruto Shinobi no Sho Personagens Sessões Decisões Convidar jogadores',
-      'Campanha B · Jogador · Naruto Shinobi no Sho Personagens Sessões Decisões',
+    // Cada campanha é um link para a página dela, com o papel e o sistema.
+    expect(within(list).getAllByRole('listitem').map((li) => [within(li).getByRole('link').textContent, within(li).getByRole('link').getAttribute('href'), li.querySelector('p')?.textContent])).toEqual([
+      ['Campanha A', `#/campanhas/${CAMPAIGN_B.id}`, 'Mestre · Naruto Shinobi no Sho'],
+      ['Campanha B', `#/campanhas/${CAMPAIGN_B.id}`, 'Jogador · Naruto Shinobi no Sho'],
     ]);
+    expect(within(list).queryAllByRole('button')).toEqual([]);
     expect(fetchFn).toHaveBeenCalledWith(`${API_URL}/campaigns`, { headers: { Authorization: `Bearer ${TOKEN}` } });
     expect(fetchFn).toHaveBeenCalledWith(`${API_URL}/rulesets`, { headers: { Authorization: `Bearer ${TOKEN}` } });
-  });
-
-  it('o botão Decisões abre e fecha as decisões do mestre da campanha', async () => {
-    stubApi({ campaigns: [{ body: { campaigns: [CAMPAIGN_B] } }] });
-    render(<Campaigns apiUrl={API_URL} accessToken={TOKEN} />);
-    const button = await screen.findByRole('button', { name: 'Decisões' });
-    fireEvent.click(button);
-    expect(await screen.findByRole('group', { name: `Decisões do mestre em ${CAMPAIGN_B.name}` })).toBeTruthy();
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(button);
-    expect(screen.queryByRole('group', { name: `Decisões do mestre em ${CAMPAIGN_B.name}` })).toBeNull();
   });
 
   it('explica por que criar uma campanha quando o usuário não tem nenhuma', async () => {
@@ -91,7 +81,9 @@ describe('Campaigns', () => {
     fireEvent.change(select, { target: { value: OTHER.id } });
     createNamed('  Konoha  ');
 
-    expect((await screen.findByRole('status')).textContent).toBe('Campanha “Konoha” criada. Você é o mestre.');
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe('Campanha “Konoha” criada. Você é o mestre. Abrir a campanha');
+    expect(within(status).getByRole('link', { name: 'Abrir a campanha' }).getAttribute('href')).toBe(`#/campanhas/${NEW_ID}`);
     expect(posts(fetchFn)).toEqual([
       [
         `${API_URL}/campaigns`,
@@ -102,7 +94,7 @@ describe('Campaigns', () => {
         },
       ],
     ]);
-    expect(screen.getByRole('listitem').textContent).toBe('Konoha · Mestre · Outro Sistema Personagens Sessões Decisões Convidar jogadores');
+    expect(screen.getByRole('listitem').textContent).toBe('KonohaMestre · Outro Sistema');
     expect(screen.getByLabelText<HTMLInputElement>('Nome da campanha').value).toBe('');
   });
 

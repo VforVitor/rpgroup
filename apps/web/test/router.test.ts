@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseRoute, paths, useRoute } from '../src/router.ts';
+import { CAMPAIGN_TABS, parseRoute, paths, useRoute } from '../src/router.ts';
+
+const ID = 'c0000000-0000-4000-8000-00000000000a';
 
 afterEach(() => {
   window.location.hash = '';
@@ -17,6 +19,17 @@ describe('parseRoute', () => {
     ['#/livro', { page: 'livro' }],
     ['#/outra', { page: 'not_found' }],
     ['#/livros', { page: 'not_found' }],
+    [`#/campanhas/${ID}`, { page: 'campanha', campaignId: ID, tab: 'sessoes' }],
+    [`#/campanhas/${ID}/`, { page: 'campanha', campaignId: ID, tab: 'sessoes' }],
+    [`#/campanhas/${ID}/sessoes`, { page: 'campanha', campaignId: ID, tab: 'sessoes' }],
+    [`#/campanhas/${ID}/personagens`, { page: 'campanha', campaignId: ID, tab: 'personagens' }],
+    [`#/campanhas/${ID}/decisoes`, { page: 'campanha', campaignId: ID, tab: 'decisoes' }],
+    [`#/campanhas/${ID}/convites`, { page: 'campanha', campaignId: ID, tab: 'convites' }],
+    [`#/campanhas/${ID}/outra`, { page: 'not_found' }],
+    [`#/campanhas/${ID}/sessoes/mais`, { page: 'not_found' }],
+    ['#/campanhas/nao-e-id', { page: 'not_found' }],
+    [`#/campanhas/${ID.toUpperCase()}`, { page: 'not_found' }],
+    [`#/livro/${ID}`, { page: 'not_found' }],
   ])('%s', (hash, route) => {
     expect(parseRoute(hash)).toEqual(route);
   });
@@ -24,6 +37,8 @@ describe('parseRoute', () => {
   it('os links levam às telas certas', () => {
     expect(parseRoute(paths.campanhas)).toEqual({ page: 'campanhas' });
     expect(parseRoute(paths.livro)).toEqual({ page: 'livro' });
+    expect(paths.campanha(ID)).toBe(`#/campanhas/${ID}`);
+    for (const tab of CAMPAIGN_TABS) expect(parseRoute(paths.campanha(ID, tab))).toEqual({ page: 'campanha', campaignId: ID, tab });
   });
 });
 

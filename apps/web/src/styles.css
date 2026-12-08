@@ -428,6 +428,90 @@ dd {
   padding: 4px 8px;
 }
 
+/* Texto secundário */
+
+.muted {
+  color: var(--muted);
+}
+
+/* Lista de campanhas: o cartão inteiro leva à página da campanha. */
+
+ul[aria-label='Suas campanhas'] > li {
+  position: relative;
+}
+
+ul[aria-label='Suas campanhas'] > li a {
+  color: var(--text);
+  text-decoration: none;
+  font-size: 1.125rem;
+}
+
+/* O link cobre o cartão todo, para o toque no celular. */
+ul[aria-label='Suas campanhas'] > li a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+ul[aria-label='Suas campanhas'] > li p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+/* Página de uma campanha */
+
+.campaign header h1 {
+  margin-bottom: 4px;
+}
+
+.campaign > p:first-child {
+  margin: 0;
+}
+
+.campaign > p:first-child a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  text-decoration: none;
+}
+
+/* Abas da campanha: rolam na horizontal quando não cabem no celular. */
+.subtabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.subtabs a {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.subtabs a[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* O painel da aba é o conteúdo da página: sem o recuo dos painéis que abrem numa lista. */
+.tab-content > [role='group'] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 /* Respeita quem pede menos movimento. */
 @media (prefers-reduced-motion: reduce) {
   * {
