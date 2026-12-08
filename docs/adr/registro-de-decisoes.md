@@ -735,7 +735,7 @@ O MVP tem uma campanha, os dois papéis e as visibilidades `public` e `gm_only`.
 | Filtros por metadado (sessão, personagem) | Adiada | Primeiro passo antes de qualquer abordagem com grafos. |
 | Versão pública com corpus aberto | Adiada | Depende da ingestão desacoplada da fonte (ADR-02). |
 | Ingestão do Guia Avançado do Shinobi | Adiada | O guia (edição de 10 anos, compatível com a 4.1b) revisa aptidões, efeitos, equipamentos e manobras do Livro Básico. Antes de ingerir, é preciso um ADR sobre como uma entrada revisada substitui a original. |
-| Layout e estilo pensados para o celular | Adiada | Hoje a interface é HTML sem estilo, numa página só. Fica para depois das partes principais do projeto (decisão do dono do projeto). Plano já esboçado: telas separadas com o voltar do celular funcionando (Livro, Campanhas, página da campanha, salvar personagem), barra de abas embaixo, uma folha de estilo própria (a CSP continua `style-src 'self'`), fontes do sistema, modo claro e escuro, sem dependências novas. |
+| Layout e estilo pensados para o celular | Em andamento (dezembro de 2026) | Começou depois das partes principais da Fase 3, como o dono do projeto pediu. Decisões: visual sóbrio e neutro, com modo claro e escuro seguindo o aparelho; telas separadas com endereço depois do "#" (o voltar do celular funciona e a Vercel não precisa reescrever caminhos); abas embaixo no celular e no topo em tela larga; uma folha de estilo própria (a CSP continua `style-src 'self'`), fontes do sistema, sem dependências novas. |
 
 **Questões em aberto:**
 

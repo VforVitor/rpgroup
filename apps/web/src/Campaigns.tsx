@@ -73,7 +73,7 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
 
   return (
     <section aria-labelledby="campanhas-titulo">
-      <h2 id="campanhas-titulo">Campanhas</h2>
+      <h1 id="campanhas-titulo">Campanhas</h1>
       {load.campaigns.length === 0 ? (
         <p>Você ainda não participa de nenhuma campanha. Entre com o código que o mestre mandou, ou crie uma para consultar o livro do sistema dela.</p>
       ) : (

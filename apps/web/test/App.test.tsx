@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { AuthChangeEvent, Session, SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
@@ -64,6 +64,7 @@ async function enterCode(code: string) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.location.hash = '';
 });
 
 describe('sem sessão', () => {
@@ -182,7 +183,7 @@ describe('com sessão', () => {
     const fetchFn = stubFetch(200, ME);
     render(<App supabase={fakeSupabase(fakeSession()).client} apiUrl={API_URL} />);
 
-    expect(await screen.findByRole('heading', { name: 'Olá, Ana' })).toBeTruthy();
+    expect(await screen.findByText('Olá, Ana')).toBeTruthy();
     expect(fetchFn).toHaveBeenCalledWith(`${API_URL}/me`, { headers: { Authorization: 'Bearer token-da-ana' } });
   });
 
@@ -190,7 +191,7 @@ describe('com sessão', () => {
     stubFetch(200, { ...ME, displayName: '<img src=x onerror="alert(1)">' });
     render(<App supabase={fakeSupabase(fakeSession()).client} apiUrl={API_URL} />);
 
-    expect(await screen.findByRole('heading', { name: 'Olá, <img src=x onerror="alert(1)">' })).toBeTruthy();
+    expect(await screen.findByText('Olá, <img src=x onerror="alert(1)">')).toBeTruthy();
     expect(document.querySelector('img')).toBeNull();
   });
 
@@ -214,6 +215,42 @@ describe('com sessão', () => {
 
     expect(await screen.findByLabelText('E-mail')).toBeTruthy();
     expect(screen.queryByText('Olá, Ana')).toBeNull();
+  });
+
+  it('abre nas campanhas, com as abas Campanhas e Livro, e a aba atual marcada', async () => {
+    stubFetch(200, ME);
+    render(<App supabase={fakeSupabase(fakeSession()).client} apiUrl={API_URL} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Campanhas' })).toBeTruthy();
+    const nav = screen.getByRole('navigation', { name: 'Principal' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([
+      ['Campanhas', '#/campanhas', 'page'],
+      ['Livro', '#/livro', null],
+    ]);
+    expect(screen.queryByRole('heading', { name: 'Livro' })).toBeNull();
+  });
+
+  it('troca de tela pelo endereço, como o voltar do navegador', async () => {
+    stubFetch(200, ME);
+    render(<App supabase={fakeSupabase(fakeSession()).client} apiUrl={API_URL} />);
+    await screen.findByRole('heading', { level: 1, name: 'Campanhas' });
+    act(() => {
+      window.location.hash = '#/livro';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(screen.getByRole('heading', { level: 1, name: 'Livro' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Campanhas' })).toBeNull();
+    expect(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Livro' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('um endereço desconhecido mostra "Página não encontrada", com o caminho de volta', async () => {
+    window.location.hash = '#/nada';
+    stubFetch(200, ME);
+    render(<App supabase={fakeSupabase(fakeSession()).client} apiUrl={API_URL} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ir para as campanhas' }).getAttribute('href')).toBe('#/campanhas');
+    expect(screen.queryByRole('heading', { name: 'Livro' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Campanhas' })).toBeNull();
   });
 
   it('cancela a inscrição no Supabase ao desmontar', async () => {
