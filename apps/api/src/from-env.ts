@@ -14,6 +14,7 @@ import {
 } from './characters.ts';
 import { supabaseExtractionStore } from './extraction-store.ts';
 import { openAiCompatibleClient } from './llm.ts';
+import { supabaseReviewStore } from './review.ts';
 import { supabaseCreateNote, supabaseDeleteNote, supabaseListNotes } from './notes.ts';
 import { createOriginMatcher } from './origins.ts';
 import { supabaseCreateSession, supabaseDeleteSession, supabaseListSessions } from './sessions.ts';
@@ -57,6 +58,7 @@ export function depsFromEnv(env: Env): AppDeps {
         ? openAiCompatibleClient({ url: env.LLM_API_URL, apiKey: env.LLM_API_KEY, model: env.LLM_MODEL })
         : null,
     extraction: supabaseExtractionStore(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
+    review: supabaseReviewStore(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY),
     isAllowedOrigin: createOriginMatcher(env.WEB_ORIGIN, preview),
     commit: env.RENDER_GIT_COMMIT ?? null,
   };

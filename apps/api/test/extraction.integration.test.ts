@@ -44,14 +44,19 @@ let ana: string;
 let carla: string;
 let davi: string;
 const created: string[] = [];
+// A sessão da anotação (a 2 do seed). Os arquivos de integração rodam em paralelo, e outros
+// também gravam resumos na Campanha A: este teste lê e apaga só o resumo desta sessão.
+let session2: string;
 
 beforeAll(async () => {
   [ana, carla, davi] = await Promise.all([login('ana@rpgroup.test'), login('carla@rpgroup.test'), login('davi@rpgroup.test')]);
+  const { data } = await as(ana).from('campaign_documents').select('session_id').eq('id', CARLA_NOTE).single();
+  session2 = (data as { session_id: string }).session_id;
 });
 
 afterAll(async () => {
   if (created.length > 0) await as(ana).from('session_events').delete().in('id', created);
-  await as(ana).from('session_summaries').delete().eq('campaign_id', 'c0000000-0000-4000-8000-00000000000a');
+  await as(ana).from('session_summaries').delete().eq('session_id', session2);
 });
 
 describe('extração com o Supabase local e um provedor falso', () => {
@@ -79,7 +84,7 @@ describe('extração com o Supabase local e um provedor falso', () => {
     ]);
     const { data: suggestions } = await as(ana).from('event_suggested_participants').select('name').in('event_id', created);
     expect(suggestions).toEqual([{ name: 'Itachi' }]);
-    const { data: summary } = await as(ana).from('session_summaries').select('content, status').eq('campaign_id', 'c0000000-0000-4000-8000-00000000000a');
+    const { data: summary } = await as(ana).from('session_summaries').select('content, status').eq('session_id', session2);
     expect(summary).toEqual([{ content: OUTPUT.summary, status: 'proposed' }]);
   });
 

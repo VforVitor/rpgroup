@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
@@ -11,6 +11,7 @@ import { buildMessages, matchParticipants, parseExtraction } from './extraction.
 import type { ExtractionStore } from './extraction-store.ts';
 import type { ChatClient } from './llm.ts';
 import type { CreateNote, DeleteNote, ListNotes } from './notes.ts';
+import type { ReviewStore } from './review.ts';
 import type { CreateSession, DeleteSession, ListSessions } from './sessions.ts';
 import { systemFor } from './systems/index.ts';
 import type { GetOwnProfile } from './profiles.ts';
@@ -48,6 +49,7 @@ export type AppDeps = {
   /** O provedor de LLM da extração (ADR-52), ou null quando não está configurado. */
   llm: ChatClient | null;
   extraction: ExtractionStore;
+  review: ReviewStore;
   /** O código que delimita os dados no prompt; muda a cada chamada. Injetável para os testes. */
   newBoundary?: () => string;
   /** Diz se uma origem de navegador pode chamar a API (CORS). Ver `origins.ts`. */
@@ -116,6 +118,33 @@ const noteBody = z.strictObject({ content: z.string().trim().min(1).max(20000) }
  */
 const MAX_NOTE_BYTES = 128 * 1024;
 
+/**
+ * A revisão de um evento pelo mestre: o texto, a visibilidade e a aprovação. "rejected" não entra:
+ * descartar apaga a proposta (decisão do mestre da mesa, dezembro de 2026).
+ */
+const eventChangeBody = z
+  .strictObject({
+    description: z.string().trim().min(1).max(2000).optional(),
+    visibility: z.enum(['public', 'gm_only']).optional(),
+    status: z.enum(['proposed', 'approved']).optional(),
+  })
+  .refine((c) => Object.keys(c).length > 0);
+
+/** A revisão do resumo: o texto e a aprovação. */
+const summaryChangeBody = z
+  .strictObject({
+    content: z.string().trim().min(1).max(20000).optional(),
+    status: z.enum(['proposed', 'approved']).optional(),
+  })
+  .refine((c) => Object.keys(c).length > 0);
+
+/** Um participante novo de um evento. */
+const participantBody = z.strictObject({ characterId: z.uuid() });
+
+/** Uma sugestão de NPC: o nome como está na sugestão e, para ligar a quem já existe, o personagem. */
+const suggestionBody = z.strictObject({ name: z.string().min(1).max(120), characterId: z.uuid().nullable().default(null) });
+const discardSuggestionBody = z.strictObject({ name: z.string().min(1).max(120) });
+
 /** Ficha e técnicas de um personagem cabem com folga em 64 KB. */
 const MAX_CHARACTER_BYTES = 64 * 1024;
 
@@ -126,7 +155,7 @@ export function createApp(deps: AppDeps) {
   const app = new Hono<{ Variables: AuthVariables }>();
 
   // O token vai no cabeçalho Authorization, não em cookie: sem credenciais no CORS.
-  app.use('*', cors({ origin: (origin) => (deps.isAllowedOrigin(origin) ? origin : null), allowMethods: ['GET', 'POST', 'DELETE'], allowHeaders: ['Authorization', 'Content-Type'], maxAge: 600 }));
+  app.use('*', cors({ origin: (origin) => (deps.isAllowedOrigin(origin) ? origin : null), allowMethods: ['GET', 'POST', 'PATCH', 'DELETE'], allowHeaders: ['Authorization', 'Content-Type'], maxAge: 600 }));
 
   // O commit já é público (repositório aberto); o smoke test usa para saber se a versão nova entrou.
   const auth = requireUser({ keys: deps.keys, issuer: deps.issuer });
@@ -474,6 +503,91 @@ export function createApp(deps: AppDeps) {
       },
       201,
     );
+  });
+
+  // Registro da sessão e fila de aprovação (Fase 3, passo 3f). Todos os membros leem o registro;
+  // o RLS mostra ao jogador só o resumo aprovado e os eventos aprovados e públicos. Só o mestre
+  // revisa: para os outros, o RLS não deixa mudar nada, e a resposta é 404.
+  app.get('/campaigns/:campaignId/sessions/:sessionId/record', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const sessionId = id.safeParse(c.req.param('sessionId'));
+    if (!campaignId.success || !sessionId.success) return c.json({ error: 'not_found' }, 404);
+    return c.json(await deps.review.getRecord(c.get('user'), campaignId.data, sessionId.data));
+  });
+
+  const done = (c: Context, ok: boolean) => (ok ? c.body(null, 204) : c.json({ error: 'not_found' }, 404));
+
+  app.patch('/campaigns/:campaignId/events/:eventId', auth, limitNote, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const eventId = id.safeParse(c.req.param('eventId'));
+    if (!campaignId.success || !eventId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    const input = read.ok ? eventChangeBody.safeParse(read.body) : null;
+    if (!input?.success) return c.json({ error: 'invalid_body' }, 400);
+    return done(c, await deps.review.updateEvent(c.get('user'), campaignId.data, eventId.data, input.data));
+  });
+
+  app.delete('/campaigns/:campaignId/events/:eventId', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const eventId = id.safeParse(c.req.param('eventId'));
+    if (!campaignId.success || !eventId.success) return c.json({ error: 'not_found' }, 404);
+    return done(c, await deps.review.deleteEvent(c.get('user'), campaignId.data, eventId.data));
+  });
+
+  app.post('/campaigns/:campaignId/events/:eventId/participants', auth, limitBody, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const eventId = id.safeParse(c.req.param('eventId'));
+    if (!campaignId.success || !eventId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    const input = read.ok ? participantBody.safeParse(read.body) : null;
+    if (!input?.success) return c.json({ error: 'invalid_body' }, 400);
+    return done(c, await deps.review.addParticipant(c.get('user'), campaignId.data, eventId.data, input.data.characterId));
+  });
+
+  app.delete('/campaigns/:campaignId/events/:eventId/participants/:characterId', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const eventId = id.safeParse(c.req.param('eventId'));
+    const characterId = id.safeParse(c.req.param('characterId'));
+    if (!campaignId.success || !eventId.success || !characterId.success) return c.json({ error: 'not_found' }, 404);
+    return done(c, await deps.review.removeParticipant(c.get('user'), campaignId.data, eventId.data, characterId.data));
+  });
+
+  app.post('/campaigns/:campaignId/events/:eventId/suggestions/resolve', auth, limitBody, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const eventId = id.safeParse(c.req.param('eventId'));
+    if (!campaignId.success || !eventId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    const input = read.ok ? suggestionBody.safeParse(read.body) : null;
+    if (!input?.success) return c.json({ error: 'invalid_body' }, 400);
+    const result = await deps.review.resolveSuggestion(c.get('user'), eventId.data, input.data.name, input.data.characterId);
+    return result ? c.json(result, 201) : c.json({ error: 'not_found' }, 404);
+  });
+
+  app.post('/campaigns/:campaignId/events/:eventId/suggestions/discard', auth, limitBody, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const eventId = id.safeParse(c.req.param('eventId'));
+    if (!campaignId.success || !eventId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    const input = read.ok ? discardSuggestionBody.safeParse(read.body) : null;
+    if (!input?.success) return c.json({ error: 'invalid_body' }, 400);
+    return done(c, await deps.review.discardSuggestion(c.get('user'), campaignId.data, eventId.data, input.data.name));
+  });
+
+  app.patch('/campaigns/:campaignId/sessions/:sessionId/summary', auth, limitNote, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const sessionId = id.safeParse(c.req.param('sessionId'));
+    if (!campaignId.success || !sessionId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    const input = read.ok ? summaryChangeBody.safeParse(read.body) : null;
+    if (!input?.success) return c.json({ error: 'invalid_body' }, 400);
+    return done(c, await deps.review.updateSummary(c.get('user'), campaignId.data, sessionId.data, input.data));
+  });
+
+  app.delete('/campaigns/:campaignId/sessions/:sessionId/summary', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const sessionId = id.safeParse(c.req.param('sessionId'));
+    if (!campaignId.success || !sessionId.success) return c.json({ error: 'not_found' }, 404);
+    return done(c, await deps.review.deleteSummary(c.get('user'), campaignId.data, sessionId.data));
   });
 
   app.notFound((c) => c.json({ error: 'not_found' }, 404));

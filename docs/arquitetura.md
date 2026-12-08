@@ -445,6 +445,8 @@ Como a extração funciona (`POST /campaigns/:id/notes/:noteId/extract`, só o m
 
 O provedor é a Cloudflare Workers AI (ADR-52), com um cliente `fetch` no formato da OpenAI; endereço, token e modelo vêm de `LLM_API_URL`, `LLM_API_KEY` e `LLM_MODEL`. Sem eles, a API sobe e a extração responde que não está configurada. Uma falha do provedor (limite do plano, fora do ar, resposta inválida) volta para o mestre com uma mensagem própria; a anotação não muda, e nada repete a chamada sozinho. O log de cada extração registra ids, modelo, tokens, duração e o resultado, nunca o texto da anotação nem o da resposta.
 
+**Registro da sessão e fila de aprovação.** Uma rota só, `GET /campaigns/:id/sessions/:sessionId/record`, devolve o resumo e os eventos da sessão, cada evento com os participantes, as sugestões de NPC e quem escreveu a anotação de origem. O RLS decide o que cada um recebe: o mestre vê tudo, inclusive as propostas, os NPCs ocultos e as sugestões; o jogador recebe só o resumo aprovado e os eventos aprovados e públicos, sem os participantes que ele não pode ver. As rotas de revisão (editar, publicar e aprovar um evento; descartar, que apaga; ligar e desligar participantes; resolver ou descartar uma sugestão; editar, aprovar e descartar o resumo) rodam com o JWT de quem pede: para quem não é o mestre, o RLS não deixa mudar nada, e a resposta é 404.
+
 ### 5.3 Fichas de personagem
 
 Fichas novas são criadas por formulário, seguindo o schema do módulo do sistema. As fichas existentes são convertidas uma única vez, à mão ou com ajuda de um LLM, sempre validadas pelo schema. O PDF das fichas atuais não tem campos de formulário, e um importador robusto custaria mais que a conversão de poucas fichas (ADR-31).
