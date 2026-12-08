@@ -132,9 +132,9 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 
 *Fichas*
 
-- [ ] O jogador aplica mudanças na ficha e nas técnicas do próprio personagem, sem esperar o mestre (ADR-54). O módulo do sistema valida, e uma regra de criação quebrada bloqueia (ADR-51). A mudança e o registro no histórico acontecem na mesma transação.
-- [ ] Os pontos de fim de sessão (de atributo, de perícia e de poder, na quantidade que o mestre decidir) ficam registrados com a sessão e o motivo, e a validação passa a contar os pontos de poder concedidos.
-- [ ] Cada personagem tem o histórico das mudanças: quem mudou, quando, em qual sessão, o motivo e o que mudou. O mestre vê o histórico de todos e desfaz com uma mudança de correção.
+- [x] O jogador aplica mudanças na ficha e nas técnicas do próprio personagem, sem esperar o mestre (ADR-54). O módulo do sistema valida, e uma regra de criação quebrada bloqueia (ADR-51). A mudança e o registro no histórico acontecem na mesma transação.
+- [x] Os pontos de fim de sessão (de atributo, de perícia e de poder, na quantidade que o mestre decidir) ficam registrados com a sessão e o motivo, e a validação passa a contar os pontos de poder concedidos.
+- [x] Cada personagem tem o histórico das mudanças: quem mudou, quando, em qual sessão, o motivo e o que mudou. O mestre vê o histórico de todos e desfaz com uma mudança de correção.
 
 *Decisões do mestre*
 
