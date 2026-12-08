@@ -266,30 +266,32 @@ Na fila de aprovação, o mestre resolve cada sugestão pela função `resolve_s
 
 ```sql
 create table campaign_rulings (
-  id                 uuid primary key default gen_random_uuid(),
-  campaign_id        uuid not null references campaigns(id) on delete cascade,
-  entry_id           uuid references rule_entries(id),  -- a regra do livro a que se refere, se houver
-  session_id         uuid,                              -- sessão em que foi tomada
-  question           text not null,
-  ruling             text not null,
-  visibility         visibility not null default 'public',
-  status             review_status not null default 'proposed',
-  source_document_id uuid,
-  created_by         uuid not null references profiles(id),
-  decided_at         timestamptz,
+  id          uuid primary key default gen_random_uuid(),
+  campaign_id uuid not null,
+  ruleset_id  uuid not null,   -- o da campanha; garante o sistema da entrada
+  entry_id    uuid,            -- a regra do livro a que se refere, se houver
+  session_id  uuid,            -- sessão em que foi tomada, se houver
+  question    text not null,
+  ruling      text not null,
+  created_by  uuid not null default auth.uid() references profiles(id),
+  created_at  timestamptz not null default now(),
   unique (id, campaign_id),   -- alvo das FKs compostas (ADR-42)
+  foreign key (campaign_id, ruleset_id)
+    references campaigns(id, ruleset_id) on delete cascade,
+  foreign key (entry_id, ruleset_id)
+    references rule_entries(id, ruleset_id) on delete set null (entry_id),
   foreign key (session_id, campaign_id)
-    references sessions(id, campaign_id),
-  foreign key (source_document_id, campaign_id)
-    references campaign_documents(id, campaign_id)
+    references sessions(id, campaign_id) on delete set null (session_id)
 );
 ```
 
-Uma decisão do mestre vale só para a campanha em que foi tomada e, dentro dela, **prevalece sobre o texto do livro** (ADR-35). Ela nasce pública, ao contrário dos eventos: uma regra que vale na mesa precisa ser conhecida por todos.
+Uma decisão do mestre vale só para a campanha em que foi tomada e, dentro dela, **prevalece sobre o texto do livro** (ADR-35). As decisões são raras na mesa e são **cadastradas à mão pelo mestre**, sem extração (ADR-53). Por isso não há proposta, status nem anotação de origem: a decisão vale assim que é gravada.
 
-A ligação com a entrada do livro (`entry_id`) é o que garante a precedência: quem consulta uma entrada recebe junto as decisões ligadas a ela, sem depender de a busca semântica encontrá-las. Decisões sem entrada ligada, sobre situações que o livro não cobre, entram na busca semântica como texto da campanha.
+A ligação com a entrada do livro (`entry_id`) é o que garante a precedência: quem consulta uma entrada recebe junto as decisões ligadas a ela, sem depender de a busca semântica encontrá-las. Decisões sem entrada ligada, sobre situações que o livro não cobre, entram na busca semântica como texto da campanha (Fase 4).
 
-Pontos que dependem do questionário do mestre: decisões que valem só para uma cena, decisões que ficam ocultas dos jogadores e se a resposta mostra o livro e a decisão ou só a decisão.
+O `ruleset_id` repetido, com as duas chaves compostas, faz o banco garantir que a entrada ligada é do sistema de regras da campanha: `campaigns` ganhou `unique (id, ruleset_id)` como alvo.
+
+Respostas da mesa (dezembro de 2026): toda decisão é **pública** para os membros da campanha; o mestre **só cadastra e apaga**, sem editar (para mudar, apaga e cadastra de novo); na busca, a decisão aparece **em destaque, com o nome da campanha, e o texto do livro logo abaixo**. Todos os membros leem; só o mestre grava, em nome próprio. Apagar a sessão ou a entrada não apaga a decisão, só tira a ligação. Continua em aberto: decisões que valem só para uma cena.
 
 ### 3.7 Chunks da campanha
 
@@ -357,7 +359,7 @@ Por isso a consistência é garantida pelo banco, não pelo código (ADR-42):
 
 **O que continua fora do banco:**
 
-- a referência de `character_techniques` e `campaign_rulings` a `rule_entries` não verifica se a entrada é do sistema de regras da campanha. Como as entradas são lidas pelo RLS de `rule_entries`, isso não abre acesso indevido; para as técnicas, a função `create_character` confere (ADR-51);
+- a referência de `character_techniques` a `rule_entries` não verifica se a entrada é do sistema de regras da campanha. Como as entradas são lidas pelo RLS de `rule_entries`, isso não abre acesso indevido, e a função `create_character` confere (ADR-51). Em `campaign_rulings`, o banco verifica, pelas chaves compostas com o `ruleset_id` (3.6);
 - a visibilidade copiada nos chunks (ADR-08), coberta por teste.
 
 ## 4. Matriz de permissões
@@ -378,7 +380,7 @@ Esta matriz é a especificação das políticas de RLS e a base dos testes de pe
 | `character_changes` | As dos personagens que ele vê | Todas | Registradas junto com cada mudança: o jogador nas do próprio PC, o mestre em qualquer personagem (ADR-54) |
 | `session_events`, `event_participants` | Aprovados e públicos | Todos | Mestre |
 | `event_suggested_participants` | Nada | Todas | Mestre |
-| `campaign_rulings` | Aprovadas e públicas | Todas | Mestre |
+| `campaign_rulings` | Todas da campanha | Todas | Mestre cadastra e apaga, sem editar (ADR-35) |
 | `campaign_documents`, `campaign_chunks` | Públicos e as anotações que ele enviou | Todos | Qualquer membro envia anotações de sessão e apaga as que enviou, sem editar; o mestre escreve e apaga todos (ADR-53) |
 | `conversations`, `messages` | Só as próprias | Só as próprias | O dono da conversa |
 

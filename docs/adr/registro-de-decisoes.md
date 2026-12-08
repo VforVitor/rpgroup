@@ -346,13 +346,15 @@ Siglas e termos técnicos estão em `docs/glossario.md`.
 
 ### ADR-35 — Decisões do mestre por campanha, com precedência sobre o livro
 
-**Status:** Aceita, com detalhes pendentes do questionário do mestre. Atualização (dezembro de 2026): as decisões são raras na mesa e são cadastradas à mão pelo mestre; a extração das anotações não propõe decisões (ADR-53)
+**Status:** Aceita. Atualizações (dezembro de 2026): as decisões são raras na mesa e são cadastradas à mão pelo mestre; a extração das anotações não propõe decisões (ADR-53). A exibição, a edição e a visibilidade foram respondidas (veja o fim desta decisão)
 
 **Decisão:** as decisões do mestre sobre regras ficam em `campaign_rulings`, ligadas à campanha e, quando existir, à entrada do livro a que se referem. Dentro da campanha, a decisão prevalece sobre o texto do livro, e a resposta cita as duas fontes. Decisões nascem públicas e podem ser propostas pela extração das anotações, sempre com aprovação do mestre.
 
 **Motivo:** uma resposta que segue o livro contra uma decisão da mesa é tecnicamente correta e errada para aquela campanha, e isso destrói a confiança dos jogadores. A ligação direta com a entrada garante que a decisão seja encontrada sempre que a regra for consultada, sem depender da busca semântica. No grupo, as decisões valem só para a mesa em que foram tomadas.
 
-**Pendente:** decisões que valem só para uma cena, decisões ocultas dos jogadores e a forma de exibição.
+**Pendente:** decisões que valem só para uma cena.
+
+**Atualização (dezembro de 2026, respostas da mesa):** toda decisão é pública para os membros da campanha; o mestre só cadastra e apaga, sem editar; na busca, a decisão aparece em destaque, com o nome da campanha, e o texto do livro logo abaixo. Como as decisões são cadastradas à mão, não há proposta nem aprovação: a decisão vale assim que é gravada (arquitetura 3.6).
 
 ### ADR-36 — Jobs sem usuário consultam como cada destinatário
 
