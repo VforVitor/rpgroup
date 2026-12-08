@@ -1,5 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
-import { createNote, deleteNote, fetchNotes, type Note } from './api.ts';
+import { createNote, deleteNote, extractNote, fetchNotes, type ExtractFailure, type Extracted, type Note } from './api.ts';
 
 type Props = { apiUrl: string; accessToken: string; campaignId: string; sessionId: string; sessionNumber: number; isGm: boolean };
 
@@ -22,9 +22,52 @@ function NoteText({ content }: { content: string }) {
   );
 }
 
+const EXTRACT_FAILURES: Record<ExtractFailure, string> = {
+  not_configured: 'A extração não está configurada neste ambiente.',
+  provider_limit: 'O limite diário do provedor acabou. Tente de novo depois da meia-noite UTC (21h em Brasília).',
+  provider_unavailable: 'O provedor não respondeu. A anotação continua aqui; tente de novo.',
+  provider_failed: 'O provedor recusou o pedido. Tente de novo.',
+  invalid_output: 'A resposta do modelo veio fora do formato, e nada foi gravado. Tente de novo.',
+  forbidden: 'Só o mestre extrai eventos.',
+  not_found: 'Esta anotação não existe mais.',
+  failed: 'Não foi possível extrair agora. Tente de novo.',
+};
+
+const SUMMARY_OUTCOMES: Record<Extracted['summary'], string | null> = {
+  created: 'Resumo da sessão proposto.',
+  replaced: 'O resumo proposto da sessão foi substituído pelo novo.',
+  kept_approved: 'O resumo da sessão já estava aprovado e não mudou.',
+  none: null,
+};
+
+/** O que a extração propôs: nada disso aparece para os jogadores antes da aprovação do mestre. */
+function ExtractedView({ result }: { result: Extracted }) {
+  const summary = SUMMARY_OUTCOMES[result.summary];
+  return (
+    <div role="status">
+      <p>
+        {result.events.length === 1 ? '1 evento proposto' : `${String(result.events.length)} eventos propostos`}, ocultos dos jogadores até a sua aprovação.
+        {summary !== null && ` ${summary}`} Extrair de novo cria outras propostas.
+      </p>
+      {result.events.length > 0 && (
+        <ol aria-label="Eventos propostos">
+          {result.events.map((event) => (
+            <li key={event.id}>
+              {event.description}
+              {event.participants.length > 0 && <> · Participantes: {event.participants.join(', ')}</>}
+              {event.suggestedNames.length > 0 && <> · Sugestões de NPC: {event.suggestedNames.join(', ')}</>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 /**
  * As anotações de uma sessão (ADR-53). Qualquer membro envia a sua. O jogador vê e apaga só as
- * que enviou; o mestre vê e apaga todas. Não há edição: quem errou apaga e envia de novo.
+ * que enviou; o mestre vê e apaga todas. Não há edição: quem errou apaga e envia de novo. O mestre
+ * pede a extração de uma anotação (ADR-52), e o que ela propõe espera a aprovação dele.
  */
 export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionNumber, isGm }: Props) {
   const [notes, setNotes] = useState<Note[] | null>(null);
@@ -33,6 +76,9 @@ export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionN
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  // Uma extração por vez: cada uma gasta a cota do plano gratuito do provedor.
+  const [extracting, setExtracting] = useState<string | null>(null);
+  const [extracted, setExtracted] = useState<Record<string, Extracted | { error: ExtractFailure }>>({});
 
   useEffect(() => {
     let active = true;
@@ -74,6 +120,13 @@ export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionN
     void send();
   }
 
+  async function extract(noteId: string) {
+    setExtracting(noteId);
+    const result = await extractNote(apiUrl, accessToken, campaignId, noteId).catch(() => ({ error: 'failed' as const }));
+    setExtracted((current) => ({ ...current, [noteId]: result }));
+    setExtracting(null);
+  }
+
   async function remove(noteId: string) {
     setConfirming(null);
     setSent(false);
@@ -112,6 +165,20 @@ export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionN
                   ))}
               </p>
               <NoteText content={note.content} />
+              {isGm && (
+                <p>
+                  <button type="button" disabled={extracting !== null} onClick={() => void extract(note.id)}>
+                    Extrair eventos
+                  </button>
+                  {extracting === note.id && ' Extraindo… pode levar até um minuto.'}
+                </p>
+              )}
+              {(() => {
+                const result = extracted[note.id];
+                if (result === undefined) return null;
+                if ('error' in result) return <p role="alert">{EXTRACT_FAILURES[result.error]}</p>;
+                return <ExtractedView result={result} />;
+              })()}
             </li>
           ))}
         </ul>
