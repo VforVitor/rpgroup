@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, deleteEvent, fetchRecord, resolveSuggestion, updateEvent, updateSummary, applyChange, createNote, deleteNote, extractNote, fetchNotes, fetchChanges, fetchCharacter, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
+import { ApiError, createRuling, deleteRuling, fetchRulings, deleteEvent, fetchRecord, resolveSuggestion, updateEvent, updateSummary, applyChange, createNote, deleteNote, extractNote, fetchNotes, fetchChanges, fetchCharacter, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
 
 const ME = { id: 'a0000000-0000-4000-8000-000000000001', displayName: 'Ana' };
 
@@ -43,7 +43,10 @@ describe('searchRules', () => {
   it('envia o JWT e a consulta escapada, e devolve os resultados', async () => {
     const fetchFn = fakeFetch(200, { results: [CANHAO] });
 
-    await expect(searchRules('http://api.test', 'token-123', 'canhão & raio?', fetchFn)).resolves.toEqual([CANHAO]);
+    // Sem decisões do mestre na resposta, a entrada vem com a lista vazia.
+    await expect(searchRules('http://api.test', 'token-123', 'canhão & raio?', fetchFn)).resolves.toEqual([{ ...CANHAO, rulings: [] }]);
+    const ruling = { campaign: 'Campanha A', question: 'Atravessa?', ruling: 'Sim.' };
+    await expect(searchRules('http://api.test', 't', 'x', fakeFetch(200, { results: [{ ...CANHAO, rulings: [ruling] }] }))).resolves.toEqual([{ ...CANHAO, rulings: [ruling] }]);
     expect(fetchFn).toHaveBeenCalledWith('http://api.test/rules/search?q=canh%C3%A3o%20%26%20raio%3F', {
       headers: { Authorization: 'Bearer token-123' },
     });
@@ -266,5 +269,42 @@ describe('fila de aprovação', () => {
 
   it('lançam ApiError quando a API recusa', async () => {
     await expect(updateSummary('http://api.test', 't', CAMPAIGN_ID, 's', { status: 'approved' }, fakeFetch(404, {}))).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('decisões do mestre', () => {
+  const RULING = {
+    id: 'd6000000-0000-4000-8000-000000000001', question: 'Q', ruling: 'R', entry: null, sessionNumber: null, createdBy: null, createdAt: '2026-12-09T12:00:00+00:00',
+  };
+
+  it('fetchRulings escapa o id e rejeita respostas fora do formato', async () => {
+    const fetchFn = fakeFetch(200, { rulings: [RULING] });
+    await expect(fetchRulings('http://api.test', 't', 'a/b', fetchFn)).resolves.toEqual([RULING]);
+    expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns/a%2Fb/rulings', { headers: { Authorization: 'Bearer t' } });
+    await expect(fetchRulings('http://api.test', 't', 'c', fakeFetch(200, { rulings: [{ id: 'x' }] }))).rejects.toThrow();
+    await expect(fetchRulings('http://api.test', 't', 'c', fakeFetch(500, {}))).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('createRuling envia o JSON e devolve o id ou o motivo da recusa', async () => {
+    const input = { question: 'Q', ruling: 'R', entryId: null, sessionId: null };
+    const created = fakeFetch(201, { id: RULING.id });
+    await expect(createRuling('http://api.test', 't', 'c', input, created)).resolves.toEqual({ id: RULING.id });
+    expect(created).toHaveBeenCalledWith('http://api.test/campaigns/c/rulings', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    await expect(createRuling('http://api.test', 't', 'c', input, fakeFetch(403, { error: 'forbidden' }))).resolves.toEqual({ error: 'forbidden' });
+    await expect(createRuling('http://api.test', 't', 'c', input, fakeFetch(400, { error: 'invalid_reference' }))).resolves.toEqual({ error: 'invalid_reference' });
+    await expect(createRuling('http://api.test', 't', 'c', input, fakeFetch(400, { error: 'invalid_body' }))).resolves.toEqual({ error: 'failed' });
+    const notJson = vi.fn<typeof fetch>(() => Promise.resolve(new Response('oops', { status: 502 })));
+    await expect(createRuling('http://api.test', 't', 'c', input, notJson)).resolves.toEqual({ error: 'failed' });
+  });
+
+  it('deleteRuling escapa os ids e lança ApiError quando a API recusa', async () => {
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
+    await deleteRuling('http://api.test', 't', 'a/b', 'c?d', fetchFn);
+    expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns/a%2Fb/rulings/c%3Fd', { method: 'DELETE', headers: { Authorization: 'Bearer t' } });
+    await expect(deleteRuling('http://api.test', 't', 'c', 'r', fakeFetch(404, {}))).rejects.toBeInstanceOf(ApiError);
   });
 });

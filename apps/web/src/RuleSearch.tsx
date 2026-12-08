@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from 'react';
 import { searchRules, type RuleEntry } from './api.ts';
+import { NoteText } from './Notes.tsx';
 import { displayFields, kindLabel } from './systems/naruto-sns.ts';
 
 type State =
@@ -72,7 +73,26 @@ function Entry({ entry, open }: { entry: RuleEntry; open: boolean }) {
     <details open={open}>
       <summary>
         <strong>{entry.name}</strong> · {kindLabel(entry.kind)} · {entry.source}
+        {entry.rulings.length > 0 && ' · com decisão do mestre'}
       </summary>
+      {/*
+        A decisão do mestre vem antes do livro: dentro da campanha, ela prevalece (ADR-35). Cada uma
+        diz de qual campanha é, porque vale só nela.
+      */}
+      {entry.rulings.length > 0 && (
+        <section aria-label="Decisões do mestre">
+          {entry.rulings.map((ruling, i) => (
+            // A lista vem pronta da busca e não muda de ordem: o índice serve de chave.
+            <div key={i}>
+              <p>
+                <strong>Decisão do mestre em {ruling.campaign}</strong> (vale sobre o texto do livro nessa campanha)
+              </p>
+              <p>{ruling.question}</p>
+              <NoteText content={ruling.ruling} />
+            </div>
+          ))}
+        </section>
+      )}
       {entry.techniques.length > 0 && (
         <p>
           Técnica de personagem:{' '}
@@ -93,6 +113,7 @@ function Entry({ entry, open }: { entry: RuleEntry; open: boolean }) {
         Só texto: o React escapa tudo, e nada do livro vira HTML nem carrega recurso externo.
         As quebras de linha viram <br>, sem estilo inline, que a CSP (style-src 'self') não permite.
       */}
+      {entry.rulings.length > 0 && <p>Texto do livro:</p>}
       <p>
         {entry.body.split('\n').map((line, i) => (
           <span key={i}>

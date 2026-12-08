@@ -17,6 +17,7 @@ const LAMINA: RuleEntry = {
   data: { level: 2, prerequisite: 'Espírito 8', action: 'Movimento', duration: 'Sustentada', chakraCost: { fixed: 0 } },
   body: 'Primeira linha do texto.\nSegunda linha do texto.',
   techniques: [],
+  rulings: [],
 };
 const ACUIDADE: RuleEntry = {
   id: 'e0000000-0000-4000-8000-000000000002',
@@ -27,6 +28,7 @@ const ACUIDADE: RuleEntry = {
   data: { category: 'tecnica', meta: true },
   body: 'Texto da aptidão.',
   techniques: [],
+  rulings: [],
 };
 
 afterEach(() => {
@@ -101,6 +103,34 @@ describe('RuleSearch', () => {
       'Técnica de personagem: Kaminari Dama (Kenji), Kaminari Veloz (Hana)',
     );
     expect(within(second).queryByText(/Técnica de personagem/)).toBeNull();
+  });
+
+  it('mostra a decisão do mestre em destaque, com a campanha, antes do texto do livro (ADR-35)', async () => {
+    stubFetch(200, {
+      results: [
+        { ...LAMINA, rulings: [
+          { campaign: 'Campanha A', question: 'Atravessa armadura?', ruling: 'Sim, ignora 2.' },
+          { campaign: 'Campanha B', question: 'Custa menos?', ruling: 'Não.' },
+        ] },
+        ACUIDADE,
+      ],
+    });
+    render(<RuleSearch apiUrl={API_URL} accessToken={TOKEN} />);
+    search('lamina');
+
+    const [first, second] = await screen.findAllByRole('listitem');
+    if (!first || !second) throw new Error('faltam resultados');
+    expect(within(first).getByText(/Lâmina de Teste/).closest('summary')?.textContent).toContain('com decisão do mestre');
+    const rulings = within(first).getByRole('region', { name: 'Decisões do mestre' });
+    expect(rulings.textContent).toBe(
+      'Decisão do mestre em Campanha A (vale sobre o texto do livro nessa campanha)Atravessa armadura?Sim, ignora 2.' +
+        'Decisão do mestre em Campanha B (vale sobre o texto do livro nessa campanha)Custa menos?Não.',
+    );
+    const book = within(first).getByText('Texto do livro:');
+    expect(rulings.compareDocumentPosition(book) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(second).queryByRole('region', { name: 'Decisões do mestre' })).toBeNull();
+    expect(within(second).queryByText('Texto do livro:')).toBeNull();
+    expect(second.textContent).not.toContain('com decisão do mestre');
   });
 
   it('não busca com a consulta vazia', () => {

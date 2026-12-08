@@ -31,6 +31,8 @@ const ruleEntrySchema = z.object({
   data: z.record(z.string(), z.unknown()),
   body: z.string(),
   techniques: z.array(z.object({ customName: z.string(), character: z.string() })),
+  /** As decisões do mestre ligadas à entrada, nas campanhas do usuário, com o nome da campanha (ADR-35). */
+  rulings: z.array(z.object({ campaign: z.string(), question: z.string(), ruling: z.string() })).default([]),
 });
 
 const searchSchema = z.object({ results: z.array(ruleEntrySchema) });
@@ -507,4 +509,49 @@ export async function updateSummary(apiUrl: string, accessToken: string, campaig
 
 export async function deleteSummary(apiUrl: string, accessToken: string, campaignId: string, sessionId: string, fetchFn: typeof fetch = fetch) {
   await review(apiUrl, accessToken, 'DELETE', summaryPath(campaignId, sessionId), undefined, fetchFn);
+}
+
+const rulingSchema = z.object({
+  id: z.uuid(),
+  question: z.string(),
+  ruling: z.string(),
+  entry: z.object({ id: z.uuid(), name: z.string(), source: z.string() }).nullable(),
+  sessionNumber: z.int().nullable(),
+  createdBy: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type Ruling = z.infer<typeof rulingSchema>;
+export type NewRuling = { question: string; ruling: string; entryId: string | null; sessionId: string | null };
+
+const rulingsUrl = (apiUrl: string, campaignId: string) => `${apiUrl}/campaigns/${encodeURIComponent(campaignId)}/rulings`;
+
+/** As decisões do mestre da campanha, da mais recente para a mais antiga (ADR-35). */
+export async function fetchRulings(apiUrl: string, accessToken: string, campaignId: string, fetchFn: typeof fetch = fetch): Promise<Ruling[]> {
+  const res = await fetchFn(rulingsUrl(apiUrl, campaignId), { headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
+  return z.object({ rulings: z.array(rulingSchema) }).parse(await res.json()).rulings;
+}
+
+/** Cadastra uma decisão (só o mestre). Devolve o id, ou por que a API recusou. */
+export async function createRuling(
+  apiUrl: string,
+  accessToken: string,
+  campaignId: string,
+  ruling: NewRuling,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ id: string } | { error: 'forbidden' | 'invalid_reference' | 'failed' }> {
+  const res = await fetchFn(rulingsUrl(apiUrl, campaignId), {
+    method: 'POST',
+    headers: { ...auth(accessToken), 'Content-Type': 'application/json' },
+    body: JSON.stringify(ruling),
+  });
+  const body: unknown = await res.json().catch(() => null);
+  if (res.ok) return z.object({ id: z.uuid() }).parse(body);
+  const failure = z.object({ error: z.enum(['forbidden', 'invalid_reference']) }).safeParse(body);
+  return { error: failure.success ? failure.data.error : 'failed' };
+}
+
+export async function deleteRuling(apiUrl: string, accessToken: string, campaignId: string, rulingId: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  const res = await fetchFn(`${rulingsUrl(apiUrl, campaignId)}/${encodeURIComponent(rulingId)}`, { method: 'DELETE', headers: auth(accessToken) });
+  if (!res.ok) throw new ApiError(res.status);
 }
