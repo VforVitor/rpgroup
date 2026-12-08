@@ -9,6 +9,7 @@ Não há resposta certa. Responda como a mesa funciona hoje, com exemplos reais 
 - **Anotações:** o mestre quase não faz anotações e lembra da sessão de cabeça. Os jogadores às vezes anotam e podem sugerir ao mestre o que aconteceu. Decisão: qualquer membro envia anotações, e o mestre aprova o que vira oficial (ADR-53).
 - **Decisões de regra:** a mesa usa as regras do livro, e as exceções são raras. Decisão: o mestre cadastra as decisões à mão, sem extração (ADR-35).
 - **Fichas:** o jogador é responsável pelas mudanças na própria ficha. Decisão: o jogador aplica as mudanças direto, o app valida pelas regras do livro e o mestre vê o histórico (ADR-54).
+- **Decisões de regra, detalhes:** toda decisão é pública; o mestre só cadastra e apaga, sem editar; na busca, a decisão aparece em destaque e o texto do livro logo abaixo (ADR-35).
 - **Pontos de fim de sessão:** a cada sessão, o mestre concede pontos de atributo, de perícia e/ou de poder, normalmente em dois dos três tipos, na quantidade que ele decidir. O app registra o que foi concedido, com a sessão.
 
 ## Como vai funcionar
@@ -20,19 +21,13 @@ Depois de uma sessão, quem anotou (você ou um jogador) cola as anotações no 
 ### Decisões de regra
 
 1. Algumas decisões valem só para uma cena ou situação, e não para o resto da campanha? Exemplo: "nesta luta, por causa da chuva, Katon custa 1 a mais". Elas devem ficar registradas, e por quanto tempo?
-2. Existe decisão que os jogadores não devem conhecer? Exemplo: uma regra especial de um vilão que eles ainda não descobriram.
-3. Quando alguém consulta uma regra no app e existe uma decisão sua sobre ela, o que deve aparecer?
-   - a) A sua decisão em destaque e, logo abaixo, o texto do livro.
-   - b) Só a sua decisão.
-   - c) Outra forma (descreva).
-4. Uma decisão pode mudar depois? Se mudar, a versão anterior deve continuar visível como histórico?
 
 ### Eventos e resumo
 
-5. Depois de uma sessão, o que os jogadores devem ver: o resumo, a lista de eventos, ou os dois?
-6. Você costuma revelar depois algo que aconteceu escondido (uma traição que os jogadores só descobrem mais tarde)? Como isso acontece hoje?
-7. Quanto tempo você topa gastar revisando as sugestões depois de cada sessão? (5 minutos, 15, 30)
+2. Depois de uma sessão, o que os jogadores devem ver: o resumo, a lista de eventos, ou os dois?
+3. Você costuma revelar depois algo que aconteceu escondido (uma traição que os jogadores só descobrem mais tarde)? Como isso acontece hoje?
+4. Quanto tempo você topa gastar revisando as sugestões depois de cada sessão? (5 minutos, 15, 30)
 
 ### Algo mais
 
-8. Tem alguma coisa que te incomoda na mesa hoje e que o app poderia resolver?
+5. Tem alguma coisa que te incomoda na mesa hoje e que o app poderia resolver?
