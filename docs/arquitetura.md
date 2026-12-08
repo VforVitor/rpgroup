@@ -461,6 +461,8 @@ A validação da ficha fica no módulo do sistema e não usa LLM: recalcula vita
 
 Busca por nome e filtros sobre `rule_entries`, `character_techniques`, `characters` e `sessions`, usando a busca textual do Postgres. Devolve o texto exato do livro, com a fonte, e as decisões do mestre ligadas à entrada, em destaque. Nomes personalizados de técnicas são resolvidos para a definição do livro. É o caminho principal durante a sessão, porque responde praticamente de forma instantânea.
 
+As decisões do mestre vêm de uma segunda consulta, com o JWT do usuário, pelas entradas encontradas: o RLS de `campaign_rulings` entrega só as das campanhas de que ele participa. Cada decisão vem com o nome da campanha, porque vale só na mesa em que foi tomada (ADR-35): quem joga em duas campanhas vê cada decisão marcada com a sua.
+
 ### 6.2 Assistente
 
 O assistente é um agente: um loop em que o modelo decide qual ferramenta chamar, recebe o resultado e decide o próximo passo, até ter informação suficiente para responder.
