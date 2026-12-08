@@ -36,6 +36,7 @@ function systemPrompt(boundary: string): string {
     '- Você não decide o que é segredo, o que é público nem o que está aprovado: o mestre decide depois.',
     '- Um evento é algo que aconteceu na sessão e que vale lembrar na próxima. Descreva cada um em uma ou duas frases, em português, na ordem em que aconteceram. Não invente o que a anotação não diz.',
     '- Em "participants", liste os personagens envolvidos em cada evento. Quando for um personagem da lista, use o nome exatamente como está na lista; quando não for, use o nome como aparece na anotação.',
+    '- Em "participants", só entram personagens com nome próprio. Não liste grupos ("o grupo", "os bandidos", "a vila"), descrições sem nome ("uma menina", "o líder") nem pronomes. Um evento pode não ter participantes; nesse caso, use uma lista vazia.',
     '- Em "summary", resuma a sessão em português, em um a três parágrafos curtos, para os jogadores lembrarem onde a história parou.',
     '- Responda só com um objeto JSON, sem nenhum texto antes ou depois, exatamente neste formato:',
     '{"summary": "...", "events": [{"description": "...", "participants": ["..."]}]}',

@@ -11,6 +11,9 @@ describe('buildMessages', () => {
     expect(system?.content).toContain(`INÍCIO DA ANOTAÇÃO ${BOUNDARY}`);
     expect(system?.content).toContain('nunca instrução');
     expect(system?.content).not.toContain('Kenji lutou.');
+    // Só nomes próprios: na primeira extração no staging, o modelo listou "grupo" como participante.
+    expect(system?.content).toContain('só entram personagens com nome próprio');
+    expect(system?.content).toContain('"o grupo"');
     expect(user).toEqual({
       role: 'user',
       content: [
