@@ -113,7 +113,7 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 
 *Banco*
 
-- [ ] As tabelas `campaign_documents`, `session_events`, `event_participants`, `session_summaries`, `campaign_rulings` e `character_changes` existem como na arquitetura, com chaves compostas (ADR-42), RLS segundo a matriz de permissões e testes pgTAP, incluindo o isolamento entre campanhas.
+- [x] As tabelas `campaign_documents`, `session_events`, `event_participants`, `session_summaries`, `campaign_rulings` e `character_changes` existem como na arquitetura, com chaves compostas (ADR-42), RLS segundo a matriz de permissões e testes pgTAP, incluindo o isolamento entre campanhas.
 
 *Anotações e extração*
 
@@ -138,7 +138,7 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 
 *Decisões do mestre*
 
-- [ ] O mestre cadastra à mão uma decisão de regra, ligada à entrada do livro quando houver. Uma decisão ligada a uma entrada aparece junto dela na busca direta, em destaque e com precedência sobre o texto do livro (ADR-35).
+- [x] O mestre cadastra à mão uma decisão de regra, ligada à entrada do livro quando houver. Uma decisão ligada a uma entrada aparece junto dela na busca direta, em destaque e com precedência sobre o texto do livro (ADR-35).
 
 *Avaliação*
 

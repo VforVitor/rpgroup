@@ -2,6 +2,7 @@ import { useEffect, useState, type SubmitEvent } from 'react';
 import { createCampaign, fetchCampaigns, fetchRulesets, type Campaign, type Ruleset } from './api.ts';
 import { CharactersPanel } from './Characters.tsx';
 import { InvitePanel, JoinCampaign } from './Invites.tsx';
+import { RulingsPanel } from './Rulings.tsx';
 import { SessionsPanel } from './Sessions.tsx';
 
 const ROLE_LABELS: Record<Campaign['role'], string> = { gm: 'Mestre', player: 'Jogador' };
@@ -25,6 +26,7 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
   const [inviting, setInviting] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [sessionsOf, setSessionsOf] = useState<string | null>(null);
+  const [rulingsOf, setRulingsOf] = useState<string | null>(null);
   const [joined, setJoined] = useState<string | null>(null);
 
   useEffect(() => {
@@ -92,7 +94,23 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
                 onClick={() => { setSessionsOf(sessionsOf === campaign.id ? null : campaign.id); }}
               >
                 Sessões
+              </button>{' '}
+              <button
+                type="button"
+                aria-expanded={rulingsOf === campaign.id}
+                onClick={() => { setRulingsOf(rulingsOf === campaign.id ? null : campaign.id); }}
+              >
+                Decisões
               </button>
+              {rulingsOf === campaign.id && (
+                <RulingsPanel
+                  apiUrl={apiUrl}
+                  accessToken={accessToken}
+                  campaignId={campaign.id}
+                  campaignName={campaign.name}
+                  isGm={campaign.role === 'gm'}
+                />
+              )}
               {sessionsOf === campaign.id && (
                 <SessionsPanel
                   apiUrl={apiUrl}
