@@ -12,6 +12,7 @@ import type { ExtractionStore } from './extraction-store.ts';
 import type { ChatClient } from './llm.ts';
 import type { CreateNote, DeleteNote, ListNotes } from './notes.ts';
 import type { ReviewStore } from './review.ts';
+import type { RulingsStore } from './rulings.ts';
 import type { CreateSession, DeleteSession, ListSessions } from './sessions.ts';
 import { systemFor } from './systems/index.ts';
 import type { GetOwnProfile } from './profiles.ts';
@@ -50,6 +51,7 @@ export type AppDeps = {
   llm: ChatClient | null;
   extraction: ExtractionStore;
   review: ReviewStore;
+  rulings: RulingsStore;
   /** O código que delimita os dados no prompt; muda a cada chamada. Injetável para os testes. */
   newBoundary?: () => string;
   /** Diz se uma origem de navegador pode chamar a API (CORS). Ver `origins.ts`. */
@@ -145,6 +147,17 @@ const participantBody = z.strictObject({ characterId: z.uuid() });
 const suggestionBody = z.strictObject({ name: z.string().min(1).max(120), characterId: z.uuid().nullable().default(null) });
 const discardSuggestionBody = z.strictObject({ name: z.string().min(1).max(120) });
 
+/**
+ * Uma decisão do mestre (ADR-35): a pergunta, a decisão e, se houver, a entrada do livro e a
+ * sessão. Os limites são os da tabela.
+ */
+const rulingBody = z.strictObject({
+  question: z.string().trim().min(1).max(500),
+  ruling: z.string().trim().min(1).max(4000),
+  entryId: z.uuid().nullable().default(null),
+  sessionId: z.uuid().nullable().default(null),
+});
+
 /** Ficha e técnicas de um personagem cabem com folga em 64 KB. */
 const MAX_CHARACTER_BYTES = 64 * 1024;
 
@@ -173,8 +186,17 @@ export function createApp(deps: AppDeps) {
   app.get('/rules/search', auth, async (c) => {
     const query = searchQuery.safeParse(c.req.query('q'));
     if (!query.success) return c.json({ error: 'invalid_query' }, 400);
-    const results = await deps.searchRules(c.get('user'), query.data);
-    return c.json({ results });
+    const user = c.get('user');
+    const results = await deps.searchRules(user, query.data);
+    // As decisões do mestre ligadas a cada entrada, nas campanhas do usuário (ADR-35): dentro da
+    // campanha, prevalecem sobre o texto do livro. O RLS decide quais ele vê.
+    const rulings = await deps.rulings.forEntries(user, results.map((r) => r.id));
+    return c.json({
+      results: results.map((r) => ({
+        ...r,
+        rulings: rulings.filter((ru) => ru.entryId === r.id).map(({ campaign, question, ruling }) => ({ campaign, question, ruling })),
+      })),
+    });
   });
 
   app.get('/rulesets', auth, async (c) => c.json({ rulesets: await deps.listRulesets(c.get('user')) }));
@@ -588,6 +610,38 @@ export function createApp(deps: AppDeps) {
     const sessionId = id.safeParse(c.req.param('sessionId'));
     if (!campaignId.success || !sessionId.success) return c.json({ error: 'not_found' }, 404);
     return done(c, await deps.review.deleteSummary(c.get('user'), campaignId.data, sessionId.data));
+  });
+
+  // Decisões do mestre (ADR-35). Todos os membros leem; só o mestre cadastra e apaga (RLS).
+  app.get('/campaigns/:campaignId/rulings', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    if (!campaignId.success) return c.json({ error: 'not_found' }, 404);
+    return c.json({ rulings: await deps.rulings.list(c.get('user'), campaignId.data) });
+  });
+
+  // 4.500 caracteres cabem em 32 KB mesmo no pior caso do JSON (cada caractere escapado como \uXXXX).
+  const limitRuling = bodyLimit({ maxSize: 32 * 1024, onError: (c) => c.json({ error: 'invalid_body' }, 413) });
+
+  app.post('/campaigns/:campaignId/rulings', auth, limitRuling, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    if (!campaignId.success) return c.json({ error: 'not_found' }, 404);
+    const read = await readJson(c);
+    const input = read.ok ? rulingBody.safeParse(read.body) : null;
+    if (!input?.success) return c.json({ error: 'invalid_body' }, 400);
+    const result = await deps.rulings.create(c.get('user'), campaignId.data, input.data);
+    if ('error' in result) {
+      const status = { not_found: 404, forbidden: 403, invalid_reference: 400 } as const;
+      return c.json({ error: result.error }, status[result.error]);
+    }
+    return c.json(result, 201);
+  });
+
+  app.delete('/campaigns/:campaignId/rulings/:rulingId', auth, async (c) => {
+    const campaignId = id.safeParse(c.req.param('campaignId'));
+    const rulingId = id.safeParse(c.req.param('rulingId'));
+    if (!campaignId.success || !rulingId.success) return c.json({ error: 'not_found' }, 404);
+    const deleted = await deps.rulings.remove(c.get('user'), campaignId.data, rulingId.data);
+    return deleted ? c.body(null, 204) : c.json({ error: 'not_found' }, 404);
   });
 
   app.notFound((c) => c.json({ error: 'not_found' }, 404));
