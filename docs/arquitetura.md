@@ -256,6 +256,10 @@ Um nome citado na anotação que não corresponde a nenhum personagem da campanh
 
 A extração grava tudo pela função `save_extraction`, numa transação só: os eventos, os participantes, as sugestões e o resumo da sessão. Ela é `security invoker`: roda com o JWT do mestre, e o RLS das tabelas continua valendo. Só o mestre da campanha da anotação consegue chamá-la (ADR-53). Ela não escolhe status nem visibilidade: tudo nasce pelos padrões das tabelas, mesmo que a entrada traga outros valores. Se a sessão já tem um resumo aprovado, ele fica como está; um resumo proposto ou descartado é substituído e volta a ser proposto.
 
+Na fila de aprovação, o mestre resolve cada sugestão pela função `resolve_suggestion` (`security invoker`): liga o nome a um personagem que já existe, quando o modelo escreveu o nome de outro jeito, ou cria um NPC novo com ele. O NPC novo nasce **público**, por decisão do mestre da mesa (dezembro de 2026); para um NPC secreto, o mestre cria o NPC oculto antes e liga a sugestão a ele. A função resolve de uma vez as sugestões com o mesmo nome em todos os eventos da campanha, porque duas extrações da mesma anotação repetem os nomes. Descartar uma sugestão a apaga.
+
+**Descartar uma proposta a apaga** (evento ou resumo), por decisão do mestre da mesa: assim as propostas repetidas de uma nova extração saem da fila sem deixar rastro. Por isso o status `rejected` não é usado hoje.
+
 `event_participants` ganhou `campaign_id` para que o banco impeça ligar um evento a um personagem de outra campanha (ADR-42).
 
 ### 3.6 Decisões do mestre
