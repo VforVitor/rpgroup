@@ -241,6 +241,21 @@ O banco garante esse padrão: a permissão de insert cobre só a sessão, o text
 
 Um participante aparece para quem vê o evento **e** o personagem: um NPC oculto não aparece num evento público.
 
+```sql
+create table event_suggested_participants (
+  event_id    uuid not null,
+  campaign_id uuid not null,
+  name        text not null,   -- o nome citado na anotação, de 1 a 120 caracteres
+  primary key (event_id, name),
+  foreign key (event_id, campaign_id)
+    references session_events(id, campaign_id) on delete cascade
+);
+```
+
+Um nome citado na anotação que não corresponde a nenhum personagem da campanha vira **sugestão de NPC** para o mestre, que decide na fila de aprovação; nada é criado sozinho. A sugestão fica numa tabela só do mestre, e não numa coluna do evento: como o RLS controla o acesso por linha (ADR-32), uma coluna apareceria para os jogadores quando o evento fosse aprovado e publicado, e o nome citado pode ser o de um NPC secreto.
+
+A extração grava tudo pela função `save_extraction`, numa transação só: os eventos, os participantes, as sugestões e o resumo da sessão. Ela é `security invoker`: roda com o JWT do mestre, e o RLS das tabelas continua valendo. Só o mestre da campanha da anotação consegue chamá-la (ADR-53). Ela não escolhe status nem visibilidade: tudo nasce pelos padrões das tabelas, mesmo que a entrada traga outros valores. Se a sessão já tem um resumo aprovado, ele fica como está; um resumo proposto ou descartado é substituído e volta a ser proposto.
+
 `event_participants` ganhou `campaign_id` para que o banco impeça ligar um evento a um personagem de outra campanha (ADR-42).
 
 ### 3.6 Decisões do mestre
@@ -358,6 +373,7 @@ Esta matriz é a especificação das políticas de RLS e a base dos testes de pe
 | `character_techniques` | De PCs e NPCs públicos | Todas | Mestre; o jogador, no próprio PC (ADR-49, ADR-54). Cada mudança fica no histórico |
 | `character_changes` | As dos personagens que ele vê | Todas | Registradas junto com cada mudança: o jogador nas do próprio PC, o mestre em qualquer personagem (ADR-54) |
 | `session_events`, `event_participants` | Aprovados e públicos | Todos | Mestre |
+| `event_suggested_participants` | Nada | Todas | Mestre |
 | `campaign_rulings` | Aprovadas e públicas | Todas | Mestre |
 | `campaign_documents`, `campaign_chunks` | Públicos e as anotações que ele enviou | Todos | Qualquer membro envia anotações de sessão e apaga as que enviou, sem editar; o mestre escreve e apaga todos (ADR-53) |
 | `conversations`, `messages` | Só as próprias | Só as próprias | O dono da conversa |
