@@ -77,7 +77,6 @@ create table session_summaries (
   campaign_id uuid not null,
   content     text not null,
   status      review_status not null default 'proposed',
-  approved_at timestamptz,
   unique (session_id, campaign_id),
   foreign key (session_id, campaign_id)
     references sessions(id, campaign_id) on delete cascade
@@ -85,6 +84,8 @@ create table session_summaries (
 ```
 
 O resumo fica numa tabela separada da sessão porque o RLS controla o acesso por **linha**, não por coluna (ADR-32). A sessão é visível para todos os membros; o resumo só é visível para os jogadores depois de aprovado.
+
+Só o mestre grava o resumo, e ele nasce `proposed` mesmo que quem grava peça outro status: a permissão de insert cobre só a sessão e o texto. A data de aprovação (`approved_at`) saiu do desenho até haver quem a use.
 
 ### 3.2 Regras do sistema
 
@@ -214,11 +215,12 @@ create table session_events (
   visibility         visibility not null default 'gm_only',
   status             review_status not null default 'proposed',
   source_document_id uuid,
+  created_at         timestamptz not null default clock_timestamp(),  -- ordem na sessão
   unique (id, campaign_id),   -- alvo das FKs compostas (ADR-42)
   foreign key (session_id, campaign_id)
     references sessions(id, campaign_id) on delete cascade,
   foreign key (source_document_id, campaign_id)
-    references campaign_documents(id, campaign_id)
+    references campaign_documents(id, campaign_id) on delete set null (source_document_id)
 );
 
 create table event_participants (
@@ -234,6 +236,10 @@ create table event_participants (
 ```
 
 Eventos nascem como `gm_only` e `proposed` (ADR-33). A extração não sabe o que é segredo, e o mestre tende a aprovar muitos eventos de uma vez depois da sessão. Com esse padrão, um descuido esconde uma informação em vez de vazá-la.
+
+O banco garante esse padrão: a permissão de insert cobre só a sessão, o texto e a anotação de origem, então nem o mestre grava um evento já aprovado ou já público. Uma anotação com instruções escondidas não tem como fazer a extração gravar outra coisa. Só o mestre grava, e depois muda o texto, a visibilidade e o status. Os jogadores leem os eventos aprovados **e** públicos. Apagar a anotação de origem não apaga o evento, só tira a origem.
+
+Um participante aparece para quem vê o evento **e** o personagem: um NPC oculto não aparece num evento público.
 
 `event_participants` ganhou `campaign_id` para que o banco impeça ligar um evento a um personagem de outra campanha (ADR-42).
 
