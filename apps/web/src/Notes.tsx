@@ -7,7 +7,7 @@ type Props = { apiUrl: string; accessToken: string; campaignId: string; sessionI
 const MAX_NOTE_LENGTH = 20000;
 
 /** O texto da anotação com as quebras de linha de quem escreveu, sempre como texto. */
-function NoteText({ content }: { content: string }) {
+export function NoteText({ content }: { content: string }) {
   const lines = content.split('\n');
   return (
     <p>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, applyChange, createNote, deleteNote, extractNote, fetchNotes, fetchChanges, fetchCharacter, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
+import { ApiError, deleteEvent, fetchRecord, resolveSuggestion, updateEvent, updateSummary, applyChange, createNote, deleteNote, extractNote, fetchNotes, fetchChanges, fetchCharacter, saveCharacter, validateSheet, fetchCharacters, createCampaign, createInvite, fetchCampaigns, fetchInvites, fetchMe, fetchRulesets, joinCampaign, revokeInvite, searchRules } from '../src/api.ts';
 
 const ME = { id: 'a0000000-0000-4000-8000-000000000001', displayName: 'Ana' };
 
@@ -233,5 +233,38 @@ describe('extractNote', () => {
     const notJson = vi.fn<typeof fetch>(() => Promise.resolve(new Response('oops', { status: 502 })));
     await expect(extractNote('http://api.test', 't', 'c', 'n', notJson)).resolves.toEqual({ error: 'failed' });
     await expect(extractNote('http://api.test', 't', 'c', 'n', fakeFetch(201, { summary: 'publicado', events: [] }))).rejects.toThrow();
+  });
+});
+
+describe('fila de aprovação', () => {
+  const CAMPAIGN_ID = 'c0000000-0000-4000-8000-00000000000a';
+  const EVENT_ID = 'd5000000-0000-4000-8000-000000000001';
+  const noContent = () => vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
+
+  it('fetchRecord escapa os ids e rejeita respostas fora do formato', async () => {
+    const fetchFn = fakeFetch(200, { summary: null, events: [] });
+    await expect(fetchRecord('http://api.test', 't', 'a/b', 'c?d', fetchFn)).resolves.toEqual({ summary: null, events: [] });
+    expect(fetchFn).toHaveBeenCalledWith('http://api.test/campaigns/a%2Fb/sessions/c%3Fd/record', { headers: { Authorization: 'Bearer t' } });
+    await expect(fetchRecord('http://api.test', 't', CAMPAIGN_ID, 's', fakeFetch(200, { summary: null, events: [{ id: 'x' }] }))).rejects.toThrow();
+  });
+
+  it('as mudanças com corpo mandam JSON; as sem corpo, só o JWT', async () => {
+    const patch = noContent();
+    await updateEvent('http://api.test', 't', CAMPAIGN_ID, EVENT_ID, { status: 'approved' }, patch);
+    expect(patch).toHaveBeenCalledWith(`http://api.test/campaigns/${CAMPAIGN_ID}/events/${EVENT_ID}`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'approved' }),
+    });
+    const del = noContent();
+    await deleteEvent('http://api.test', 't', 'a/b', 'c?d', del);
+    expect(del).toHaveBeenCalledWith('http://api.test/campaigns/a%2Fb/events/c%3Fd', { method: 'DELETE', headers: { Authorization: 'Bearer t' } });
+    const resolve = noContent();
+    await resolveSuggestion('http://api.test', 't', CAMPAIGN_ID, EVENT_ID, 'Itachi', null, resolve);
+    expect(resolve.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ name: 'Itachi', characterId: null }));
+  });
+
+  it('lançam ApiError quando a API recusa', async () => {
+    await expect(updateSummary('http://api.test', 't', CAMPAIGN_ID, 's', { status: 'approved' }, fakeFetch(404, {}))).rejects.toBeInstanceOf(ApiError);
   });
 });
