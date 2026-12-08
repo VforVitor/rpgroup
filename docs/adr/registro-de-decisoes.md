@@ -655,28 +655,27 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 
 ## LLM
 
-### ADR-52 — Provedor de LLM: Groq, no plano gratuito, com retenção zero e troca por configuração
+### ADR-52 — Provedor de LLM: Cloudflare Workers AI, no plano gratuito, sem treino com o conteúdo e com troca por configuração
 
-**Status:** Aceita. Vale para a extração das anotações da Fase 3. O provedor de embeddings continua em aberto, para a Fase 4.
+**Status:** Aceita. Vale para a extração das anotações da Fase 3. O provedor de embeddings continua em aberto, para a Fase 4. **Atualizada em 8 de dezembro de 2026:** o provedor principal passou da Groq para a Cloudflare Workers AI, a reserva prevista na primeira versão. Não foi possível criar a conta na Groq: o login falhou com GitHub, Google e e-mail ("Invalid session token"), em dois navegadores, em janela anônima e depois de apagar os dados do site. A Groq vira a alternativa.
 
-**Decisão:** as chamadas de LLM vão para a **Groq**, no plano gratuito, com o modelo **`openai/gpt-oss-120b`**:
+**Decisão:** as chamadas de LLM vão para a **Cloudflare Workers AI**, no plano gratuito, com o modelo **`@cf/openai/gpt-oss-120b`** (o mesmo `gpt-oss-120b` da primeira versão):
 
-- **Retenção zero ligada** nas configurações de dados da conta. Sem ela, a Groq guarda entradas e saídas por até 30 dias, só para investigar erros e abuso; com ela, não guarda nada.
-- **Saída estruturada estrita** (`strict: true`): a resposta segue o JSON schema por construção. Mesmo assim, toda saída passa pela validação com Zod antes de ser usada ou gravada (CLAUDE.md).
-- **Um modelo de produção**, nunca de preview. A Groq diz que os modelos de preview podem ser retirados sem aviso.
-- **Sem SDK.** A Groq usa a API no formato da OpenAI, e um cliente pequeno com `fetch` basta. Endereço, modelo e chave vêm da configuração do backend; a chave fica só no Render, nunca no frontend nem no repositório.
-- **Reserva: Cloudflare Workers AI**, que roda o mesmo `gpt-oss-120b` no plano gratuito, sem cartão. Antes de usar a reserva, é preciso conferir nos termos da própria Cloudflare que ela não treina com o conteúdo enviado. Trocar de provedor é mudar a configuração, não o código.
+- **Sem treino nem retenção do conteúdo.** A documentação da Workers AI ("Your Data and Workers AI", consultada em 8 de dezembro de 2026) diz que a Cloudflare não usa o conteúdo processado (os prompts incluídos) para treinar modelos nem para melhorar serviços sem consentimento explícito, e que o processa só pelo tempo necessário para atender a chamada. O conteúdo só fica guardado se a conta usar um serviço de armazenamento junto, ou os logs e o cache do AI Gateway. O projeto não usa nenhum deles nas chamadas de LLM.
+- **Saída estruturada quando houver.** Não foi confirmado que a Workers AI aplica um JSON schema estrito a este modelo. Isso não muda a fronteira: toda saída passa pela validação com Zod antes de ser usada ou gravada (CLAUDE.md), e uma saída inválida não grava nada.
+- **Sem SDK.** A Workers AI tem um endereço no formato da OpenAI (`/ai/v1/chat/completions`, por conta), e um cliente pequeno com `fetch` basta. Endereço, modelo e chave vêm da configuração do backend; o token fica só no Render, nunca no frontend nem no repositório. O token tem só a permissão da Workers AI.
+- **Alternativa: Groq**, no plano gratuito, com o mesmo modelo, saída estrita e retenção zero ligada, se a conta um dia puder ser criada. O contrato da Groq (Services Agreement, seção 4.2, versão de 22 de junho de 2026) proíbe usar entradas e saídas para treinar modelos sem permissão do cliente. Trocar de provedor é mudar a configuração, não o código.
 
 **Motivo:**
 
-- **Orçamento zero.** O projeto não pode pagar por serviços. A Fase 3 faz uma chamada por sessão registrada (ADR-22), um volume que o plano gratuito cobre com folga.
-- **Material reservado ao mestre.** As anotações trazem segredos da campanha. O contrato da Groq (Services Agreement, seção 4.2, versão de 22 de junho de 2026) diz que ela não pode usar entradas nem saídas para treinar modelos sem permissão do cliente, e a retenção zero está disponível para todos os clientes.
-- **Saída validável.** A saída estrita reduz as respostas fora do formato, e o Zod continua sendo a fronteira.
+- **Orçamento zero.** O projeto não pode pagar por serviços. O plano gratuito da Workers AI dá 10.000 "neurons" por dia, sem cartão, renovados à meia-noite UTC. Pelos preços publicados para o `gpt-oss-120b` (cerca de 31.800 neurons por milhão de tokens de entrada e 68.200 por milhão de saída), uma extração com uns 5.000 tokens de entrada e 2.000 de saída custa uns 300 neurons: cerca de 30 extrações por dia, muito mais que uma chamada por sessão registrada (ADR-22).
+- **Material reservado ao mestre.** As anotações trazem segredos da campanha, e a Cloudflare não treina com elas nem as guarda.
+- **O mesmo modelo.** A avaliação prevista e o que se sabe do modelo continuam valendo.
 
 **Alternativas descartadas** (pesquisa de dezembro de 2026):
 
 - **Gemini (Google), plano gratuito:** usa as entradas e saídas para melhorar os produtos, com possível leitura humana. Inaceitável para material do mestre.
-- **Mistral, plano gratuito:** treina com os dados por padrão, com opção de desligar. Fica como alternativa se a Groq e a Cloudflare falharem, com a opção desligada.
+- **Mistral, plano gratuito:** treina com os dados por padrão, com opção de desligar. Fica como alternativa se a Cloudflare e a Groq falharem, com a opção desligada.
 - **OpenRouter, modelos gratuitos:** 50 pedidos por dia, e alguns hosts gratuitos treinam com os prompts.
 - **SambaNova:** 20 pedidos por dia, retenção não declarada e exigência de cartão incerta.
 - **Scaleway:** boa privacidade (Europa), mas o milhão de tokens gratuitos é único e pede um meio de pagamento.
@@ -687,9 +686,10 @@ Todas essas funções usam `set search_path = ''`, nomes totalmente qualificados
 **Custo aceito:**
 
 - **Qualidade em português não medida.** O cartão do modelo dá 85,3 em português no MMMLU (raciocínio alto), perto do o4-mini, mas não há medida em português do Brasil nem para esta tarefa. Por isso a Fase 3 inclui um conjunto pequeno de avaliação, rotulado à mão a partir de anotações reais da mesa. Se a qualidade não bastar, revisamos esta decisão.
-- **Limites do plano gratuito não publicados.** As páginas oficiais mostram os limites do plano pago; resumos de terceiros falam em cerca de 1.000 pedidos e 200 mil tokens por dia, e um blog prevê limites menores. O código trata o erro 429 com uma mensagem clara e sem repetir a chamada sozinho.
-- **Dependência de um plano gratuito**, que pode mudar. A troca por configuração e a reserva na Cloudflare limitam o estrago.
-- **Dados nos Estados Unidos.** A Groq guarda os dados de uso em servidores nos EUA.
+- **Limite diário.** Quando os 10.000 neurons do dia acabam, as chamadas falham até a meia-noite UTC. Resumos de terceiros falam também em cerca de 30 pedidos por minuto e 1.000 por dia para este modelo. O código trata o erro de limite com uma mensagem clara e sem repetir a chamada sozinho.
+- **Saída estruturada não confirmada.** Sem um schema estrito aplicado pelo provedor, mais respostas podem vir fora do formato. O Zod recusa, nada é gravado, e o mestre tenta de novo.
+- **Dependência de um plano gratuito**, que pode mudar. A troca por configuração e a alternativa na Groq limitam o estrago.
+- **Dados fora do Brasil.** A Workers AI roda na rede global da Cloudflare, sem garantia de região no plano gratuito.
 
 ## Como a mesa funciona
 

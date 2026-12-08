@@ -504,7 +504,7 @@ A ferramenta de observabilidade é uma decisão pendente. No início, logs estru
 
 Já decididos: frontend em React com Vite (ADR-38), backend em Hono (ADR-39), hospedagem na Vercel e no Render (ADR-40) e staging único (ADR-41).
 
-- **Provedor de embeddings.** O provedor de LLM já foi decidido (Groq, ADR-52); o de embeddings é uma escolha separada, para a Fase 4, com bom desempenho em português e o mesmo cuidado com treino e retenção.
+- **Provedor de embeddings.** O provedor de LLM já foi decidido (Cloudflare Workers AI, ADR-52); o de embeddings é uma escolha separada, para a Fase 4, com bom desempenho em português e o mesmo cuidado com treino e retenção.
 - **Dimensão do vetor**, que depende do modelo de embedding.
 - **Estratégia de chunking** das anotações de sessão.
 - **Ferramenta de observabilidade.**
