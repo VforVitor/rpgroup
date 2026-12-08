@@ -45,7 +45,7 @@ describe('SessionsPanel', () => {
     const fetchFn = stubApi([[S2, S1]]);
     renderPanel(false);
     const items = await screen.findAllByRole('listitem');
-    expect(items.map((li) => li.textContent)).toEqual(['Sessão 2 · 21/11/2026', 'Sessão 1']);
+    expect(items.map((li) => li.textContent)).toEqual(['Sessão 2 · 21/11/2026 Anotações', 'Sessão 1 Anotações']);
     expect(fetchFn).toHaveBeenCalledWith(BASE, { headers: { Authorization: `Bearer ${TOKEN}` } });
   });
 
