@@ -1066,6 +1066,58 @@ main ol.steps[aria-label] > li::before {
   }
 }
 
+.steps li.done .step-number {
+  background: var(--ok);
+  color: var(--ok-wash);
+}
+
+/* O que há em cada sessão: pendências, em dia, anotações. */
+/* Numa linha própria, embaixo do título, alinhada ao texto (depois do ícone). */
+.session-status {
+  order: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-basis: 100%;
+  padding-left: 48px;
+}
+
+.session-status:empty {
+  display: none;
+}
+
+/* Os números de destaque da ficha no cartão do personagem. */
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+
+.stat {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.stat strong {
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+
+/* Texto só para o leitor de tela. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Dicas, avisos fixos e estados vazios */
 
 .hint {

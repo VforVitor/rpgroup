@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionTab } from '../src/router.ts';
-import { SessionPage } from '../src/SessionPage.tsx';
+import { SessionPage, stepsFor } from '../src/SessionPage.tsx';
 
 const API_URL = 'http://api.test';
 const TOKEN = 'token-da-ana';
@@ -17,12 +17,12 @@ afterEach(() => {
 });
 
 /** API falsa: campanhas, sessões e listas vazias para o registro e as anotações. */
-function stubApi(campaigns: Response = new Response(JSON.stringify({ campaigns: [GM, PLAYER] }))) {
+function stubApi(campaigns: Response = new Response(JSON.stringify({ campaigns: [GM, PLAYER] })), sessions: unknown[] = [S2, S1]) {
   const fetchFn = vi.fn<typeof fetch>((input) => {
     const url = input instanceof Request ? input.url : input.toString();
     const path = url.replace(API_URL, '');
     if (path === '/campaigns') return Promise.resolve(campaigns.clone());
-    if (path.endsWith('/sessions')) return Promise.resolve(new Response(JSON.stringify({ sessions: [S2, S1] })));
+    if (path.endsWith('/sessions')) return Promise.resolve(new Response(JSON.stringify({ sessions })));
     if (path.endsWith('/record')) return Promise.resolve(new Response(JSON.stringify({ summary: null, events: [] })));
     if (path.endsWith('/characters')) return Promise.resolve(new Response(JSON.stringify({ characters: [] })));
     if (path.endsWith('/notes')) return Promise.resolve(new Response(JSON.stringify({ notes: [] })));
@@ -123,5 +123,102 @@ describe('página da sessão', () => {
     stubApi(new Response('{}', { status: 500 }));
     renderPage(GM.id, S2.id);
     expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível carregar a sessão.');
+  });
+});
+
+describe('stepsFor: o que está feito em cada etapa', () => {
+  const summary = (steps: ReturnType<typeof stepsFor>) => steps.map((s) => [s.label, s.detail, s.done]);
+
+  it.each([
+    ['sessão vazia', { notes: 0, pending: 0, approved: 0 }, [['Anotações', 'Ainda nenhuma', false], ['Aprovar', 'Nada na fila', false], ['Jogadores veem', 'Só o aprovado e visível', false]]],
+    ['com anotações e fila', { notes: 1, pending: 1, approved: 0 }, [['Anotações', '1 anotação', true], ['Aprovar', '1 pendente', false], ['Jogadores veem', 'Só o aprovado e visível', false]]],
+    ['fila em dia', { notes: 2, pending: 0, approved: 3 }, [['Anotações', '2 anotações', true], ['Aprovar', 'Fila em dia', true], ['Jogadores veem', 'Só o aprovado e visível', false]]],
+    ['ainda há pendências, com algo aprovado', { notes: 2, pending: 2, approved: 3 }, [['Anotações', '2 anotações', true], ['Aprovar', '2 pendentes', false], ['Jogadores veem', 'Só o aprovado e visível', false]]],
+  ] as const)('mestre, %s', (_case, counts, expected) => {
+    expect(summary(stepsFor('gm', counts))).toEqual(expected);
+  });
+
+  it.each([
+    ['sessão vazia', { notes: 0, pending: 0, approved: 0 }, [['Anotar', 'Envie o que lembrar', false], ['Mestre aprova', 'Nada aparece antes', false], ['Ler o registro', 'Ainda nada aprovado', false]]],
+    ['enviou e já tem registro', { notes: 1, pending: 0, approved: 2 }, [['Anotar', 'Você enviou 1 anotação', true], ['Mestre aprova', 'Nada aparece antes', true], ['Ler o registro', '2 eventos', false]]],
+    ['um evento', { notes: 3, pending: 0, approved: 1 }, [['Anotar', 'Você enviou 3 anotações', true], ['Mestre aprova', 'Nada aparece antes', true], ['Ler o registro', '1 evento', false]]],
+  ] as const)('jogador, %s', (_case, counts, expected) => {
+    expect(summary(stepsFor('player', counts))).toEqual(expected);
+  });
+});
+
+describe('etapas feitas na página', () => {
+  it('a etapa feita mostra o sinal de feito, com texto para o leitor de tela', async () => {
+    stubApi(undefined, [{ ...S2, notes: 2, pending: 0, approved: 1 }, S1]);
+    renderPage(GM.id, S2.id, 'registro');
+    const steps = within(await screen.findByRole('list', { name: 'Etapas da sessão' })).getAllByRole('listitem');
+    expect(steps.map((li) => [li.className, li.querySelector('.step-number')?.textContent])).toEqual([
+      ['done', 'Feito: '],
+      ['current done', 'Feito: '],
+      ['', '3'],
+    ]);
+  });
+});
+
+describe('as etapas acompanham o que muda na sessão', () => {
+  const EVENT = {
+    id: 'd5000000-0000-4000-8000-000000000001', description: 'Luta na ponte', status: 'proposed', visibility: 'gm_only',
+    participants: [], suggestedNames: [], sourceAuthor: 'Carla',
+  };
+
+  const NOTE = { id: 'd4000000-0000-4000-8000-000000000001', content: 'Kenji lutou na ponte.', createdAt: '2026-12-08T10:00:00+00:00', author: 'Carla', mine: false };
+
+  /** API falsa em que as contagens da sessão mudam a cada leitura, na ordem dada. */
+  function stubChanging(counts: { notes: number; pending: number; approved: number }[]) {
+    const queue = [...counts];
+    const fetchFn = vi.fn<typeof fetch>((input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      const path = url.replace(API_URL, '');
+      const method = init?.method ?? 'GET';
+      const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
+      if (path === '/campaigns') return json({ campaigns: [GM, PLAYER] });
+      if (path.endsWith('/sessions')) return json({ sessions: [{ ...S2, ...(queue.length > 1 ? queue.shift() : queue[0]) }] });
+      if (path.endsWith('/record')) return json({ summary: null, events: [EVENT] });
+      if (path.endsWith('/characters')) return json({ characters: [] });
+      if (path.includes('/events/') && method === 'PATCH') return Promise.resolve(new Response(null, { status: 204 }));
+      if (path.endsWith('/notes') && method === 'POST') return json({ id: 'd4000000-0000-4000-8000-000000000009' }, 201);
+      if (path.endsWith('/notes')) return json({ notes: [NOTE] });
+      if (path.endsWith(`/notes/${NOTE.id}/extract`) && method === 'POST') return json({ summary: 'created', events: [] }, 201);
+      return Promise.reject(new Error(`rota inesperada: ${method} ${path}`));
+    });
+    vi.stubGlobal('fetch', fetchFn);
+    return fetchFn;
+  }
+
+  const stepClasses = async () =>
+    within(await screen.findByRole('list', { name: 'Etapas da sessão' }))
+      .getAllByRole('listitem')
+      .map((li) => li.className);
+
+  it('aprovar na fila atualiza a etapa "Aprovar"', async () => {
+    stubChanging([{ notes: 1, pending: 1, approved: 0 }, { notes: 1, pending: 0, approved: 1 }]);
+    renderPage(GM.id, S2.id, 'registro');
+    expect(await stepClasses()).toEqual(['done', 'current', '']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Aprovar' }));
+    await vi.waitFor(async () => { expect(await stepClasses()).toEqual(['done', 'current done', '']); });
+  });
+
+  it('extrair os eventos de uma anotação atualiza a fila na etapa "Aprovar"', async () => {
+    stubChanging([{ notes: 1, pending: 0, approved: 0 }, { notes: 1, pending: 3, approved: 0 }]);
+    renderPage(GM.id, S2.id, 'anotacoes');
+    const approveDetail = async () =>
+      within(await screen.findByRole('list', { name: 'Etapas da sessão' })).getAllByRole('listitem')[1]?.querySelector('.step-detail')?.textContent;
+    expect(await approveDetail()).toBe('Nada na fila');
+    fireEvent.click(await screen.findByRole('button', { name: 'Extrair eventos' }));
+    await vi.waitFor(async () => { expect(await approveDetail()).toBe('3 pendentes'); });
+  });
+
+  it('enviar uma anotação atualiza a etapa "Anotar" do jogador', async () => {
+    stubChanging([{ notes: 0, pending: 0, approved: 0 }, { notes: 1, pending: 0, approved: 0 }]);
+    renderPage(PLAYER.id, S2.id, 'anotacoes');
+    expect(await stepClasses()).toEqual(['current', '', '']);
+    fireEvent.change(await screen.findByLabelText('Sua anotação'), { target: { value: 'Kenji lutou na ponte.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar anotação' }));
+    await vi.waitFor(async () => { expect(await stepClasses()).toEqual(['current done', '', '']); });
   });
 });

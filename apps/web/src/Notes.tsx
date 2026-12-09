@@ -2,7 +2,16 @@ import { useEffect, useState, type SubmitEvent } from 'react';
 import { EmptyState, Hint } from './Hint.tsx';
 import { createNote, deleteNote, extractNote, fetchNotes, type ExtractFailure, type Extracted, type Note } from './api.ts';
 
-type Props = { apiUrl: string; accessToken: string; campaignId: string; sessionId: string; sessionNumber: number; isGm: boolean };
+type Props = {
+  apiUrl: string;
+  accessToken: string;
+  campaignId: string;
+  sessionId: string;
+  sessionNumber: number;
+  isGm: boolean;
+  /** Avisa a página que algo mudou na sessão, para ela atualizar as contagens das etapas. */
+  onChanged?: () => void;
+};
 
 /** O mesmo limite da tabela e da API. */
 const MAX_NOTE_LENGTH = 20000;
@@ -70,7 +79,7 @@ function ExtractedView({ result }: { result: Extracted }) {
  * que enviou; o mestre vê e apaga todas. Não há edição: quem errou apaga e envia de novo. O mestre
  * pede a extração de uma anotação (ADR-52), e o que ela propõe espera a aprovação dele.
  */
-export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionNumber, isGm }: Props) {
+export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionNumber, isGm, onChanged }: Props) {
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [content, setContent] = useState('');
@@ -92,6 +101,7 @@ export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionN
 
   async function reload() {
     setNotes(await fetchNotes(apiUrl, accessToken, campaignId, sessionId));
+    onChanged?.();
   }
 
   async function send() {
@@ -126,6 +136,7 @@ export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionN
     const result = await extractNote(apiUrl, accessToken, campaignId, noteId).catch(() => ({ error: 'failed' as const }));
     setExtracted((current) => ({ ...current, [noteId]: result }));
     setExtracting(null);
+    if (!('error' in result)) onChanged?.();
   }
 
   async function remove(noteId: string) {

@@ -6,7 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { requireUser, type AuthVariables } from './auth.ts';
 import type { CreateCampaign, ListCampaigns, ListRulesets } from './campaigns.ts';
 import type { CreateInvite, JoinCampaign, ListInvites, RevokeInvite } from './invites.ts';
-import type { ApplyChange, CreateCharacter, DeleteCharacter, GetCampaignRuleset, GetCharacter, ListChanges, ListCharacters } from './characters.ts';
+import type { ApplyChange, CreateCharacter, DeleteCharacter, GetCampaignRuleset, GetCharacter, ListChanges, ListCharacters, CharacterSummary } from './characters.ts';
 import { buildMessages, matchParticipants, parseExtraction } from './extraction.ts';
 import type { ExtractionStore } from './extraction-store.ts';
 import type { ChatClient } from './llm.ts';
@@ -381,7 +381,16 @@ export function createApp(deps: AppDeps) {
   app.get('/campaigns/:campaignId/characters', auth, async (c) => {
     const campaignId = id.safeParse(c.req.param('campaignId'));
     if (!campaignId.success) return c.json({ error: 'not_found' }, 404);
-    return c.json({ characters: await deps.listCharacters(c.get('user'), campaignId.data) });
+    const user = c.get('user');
+    const [listed, ruleset] = await Promise.all([deps.listCharacters(user, campaignId.data), deps.getCampaignRuleset(user, campaignId.data)]);
+    // A ficha não vai inteira na lista: só os números de destaque, que o módulo do sistema calcula.
+    const system = ruleset === null ? undefined : systemFor(ruleset);
+    const characters: CharacterSummary[] = listed.map(({ sheet, ...character }) => ({
+      ...character,
+      // Sem ficha, ou com uma ficha que o módulo não reconhece, o summarize devolve null.
+      stats: system === undefined ? null : system.summarize(sheet),
+    }));
+    return c.json({ characters });
   });
 
   app.delete('/campaigns/:campaignId/characters/:characterId', auth, async (c) => {

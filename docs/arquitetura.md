@@ -453,7 +453,7 @@ O provedor é a Cloudflare Workers AI (ADR-52), com um cliente `fetch` no format
 
 A ficha chega em JSON, no schema do módulo do sistema, ou é importada da planilha Excel que a mesa usa: o modelo guarda cada valor numa célula fixa, os rótulos são conferidos antes de ler, e a conversão é só código (`systems/naruto-sns-xlsx.ts` no frontend). O PDF das fichas atuais não tem campos de formulário, e por isso continua sem importador (ADR-31).
 
-A validação da ficha fica no módulo do sistema e não usa LLM: recalcula vitalidade, chakra, Habilidades de Combate, perícias e iniciativa pelas regras do livro e pelos modificadores das aptidões (como Acuidade, Reflexos e Chakra Expandido), aponta onde os totais escritos divergem e quais regras de criação foram quebradas (pontos da Tabela de Evolução, limites de atributo e de perícia, valores base). Uma regra quebrada impede o salvamento; o personagem e as técnicas são salvos numa transação só, pela função `create_character` (ADR-51).
+A validação da ficha fica no módulo do sistema e não usa LLM: recalcula vitalidade, chakra, Habilidades de Combate, perícias e iniciativa pelas regras do livro e pelos modificadores das aptidões (como Acuidade, Reflexos e Chakra Expandido), aponta onde os totais escritos divergem e quais regras de criação foram quebradas (pontos da Tabela de Evolução, limites de atributo e de perícia, valores base). Uma regra quebrada impede o salvamento; o personagem e as técnicas são salvos numa transação só, pela função `create_character` (ADR-51). Na lista de personagens, a API não manda a ficha: manda só os números de destaque (NC, vitalidade, chakra, iniciativa), que o módulo do sistema calcula da ficha guardada.
 
 ## 6. Fluxos de consulta
 

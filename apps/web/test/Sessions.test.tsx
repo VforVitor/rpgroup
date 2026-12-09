@@ -130,3 +130,34 @@ describe('SessionsPanel', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível carregar as sessões.');
   });
 });
+
+describe('o que há em cada sessão', () => {
+  const status = async () => (await screen.findAllByRole('listitem')).map((li) => li.querySelector('.session-status')?.textContent);
+
+  it('o mestre vê as pendências, "em dia" quando a fila esvaziou, e as anotações', async () => {
+    stubApi([[
+      { ...S3, notes: 2, pending: 3, approved: 1 },
+      { ...S2, notes: 1, pending: 0, approved: 4 },
+      { ...S1, notes: 0, pending: 0, approved: 0 },
+    ]]);
+    renderPanel(true);
+    expect(await status()).toEqual(['3 pendentes2 anotações', 'em dia1 anotação', '']);
+  });
+
+  it('o jogador vê os eventos que pode ler e quantas anotações enviou; pendências, nunca', async () => {
+    stubApi([[
+      // O RLS não manda pendências ao jogador; mesmo que viessem, a tela não as mostra.
+      { ...S3, notes: 1, pending: 2, approved: 1 },
+      { ...S2, notes: 0, pending: 0, approved: 2 },
+      { ...S1, notes: 0, pending: 0, approved: 0 },
+    ]]);
+    renderPanel(false);
+    expect(await status()).toEqual(['1 eventovocê enviou 1', '2 eventos', '']);
+  });
+
+  it('a API anterior, sem as contagens, mostra a sessão sem nada', async () => {
+    stubApi([[S2]]);
+    renderPanel(true);
+    expect(await status()).toEqual(['']);
+  });
+});

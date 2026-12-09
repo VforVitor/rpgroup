@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateSheet, type Sheet, type SheetReport } from '../src/systems/naruto-sns/sheet.ts';
+import { summarizeSheet, validateSheet, type Sheet, type SheetReport } from '../src/systems/naruto-sns/sheet.ts';
 
 /**
  * A ficha do exemplo do Livro Básico (Uchiha Sasuke, NC 4, p. 21-24), com os totais como o livro
@@ -258,5 +258,24 @@ describe('validateSheet: formato', () => {
   it('perícias e aptidões podem faltar', () => {
     const bare = { campaignLevel: 4, attributes: SASUKE.attributes, combatBases: SASUKE.combatBases };
     expect(validateSheet(bare).ok).toBe(true);
+  });
+});
+
+describe('summarizeSheet', () => {
+  it('o exemplo do livro: o NC e os valores calculados, não os escritos', () => {
+    expect(summarizeSheet({ ...SASUKE_INPUTS, written: { vitality: 99, chakra: 99, initiative: 99 } })).toEqual([
+      { label: 'NC', value: 4 },
+      { label: 'Vitalidade', value: 33 },
+      { label: 'Chakra', value: 16 },
+      { label: 'Iniciativa', value: 5 },
+    ]);
+  });
+
+  it.each([
+    ['sem ficha', null],
+    ['ficha de outro formato', { formato: 'velho' }],
+    ['NC fora do intervalo', { ...SASUKE_INPUTS, campaignLevel: 3 }],
+  ])('%s: null', (_case, sheet) => {
+    expect(summarizeSheet(sheet)).toBeNull();
   });
 });

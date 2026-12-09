@@ -14,6 +14,7 @@ import type {
   CharacterChange,
   CharacterDetails,
   CharacterSummary,
+  ListedCharacter,
   CreateCharacter,
   DeleteCharacter,
   GetCampaignRuleset,
@@ -24,6 +25,7 @@ import type {
 import { createOriginMatcher } from '../src/origins.ts';
 import type { GetOwnProfile } from '../src/profiles.ts';
 import type { RuleEntry, SearchRules } from '../src/rules.ts';
+import { summarizeSheet } from '../src/systems/naruto-sns/sheet.ts';
 import { ISSUER, makeSigningKey, makeToken } from './helpers.ts';
 
 const USER_ID = 'a0000000-0000-4000-8000-000000000001';
@@ -55,7 +57,7 @@ const CANHAO: RuleEntry = {
 const NARUTO = { id: 'b0000000-0000-4000-8000-000000000001', name: 'Naruto Shinobi no Sho' };
 const CAMPAIGN: Campaign = { id: 'c0000000-0000-4000-8000-000000000001', name: 'Campanha A', role: 'gm', ruleset: NARUTO.name };
 const NEW_ID = 'c0000000-0000-4000-8000-000000000099';
-const SESSION: Session = { id: 'f1000000-0000-4000-8000-000000000001', number: 2, playedOn: '2026-11-21' };
+const SESSION: Session = { id: 'f1000000-0000-4000-8000-000000000001', number: 2, playedOn: '2026-11-21', notes: 2, pending: 1, approved: 3 };
 const INVITE_ID = 'd2000000-0000-4000-8000-000000000001';
 const CODE = '0123456789abcdef0123456789abcdef';
 const INVITE = { id: INVITE_ID, createdAt: '2026-12-07T10:00:00+00:00', expiresAt: '2026-12-14T10:00:00+00:00' };
@@ -101,9 +103,13 @@ const EXTRACTION = {
   summary: 'Resumo secreto da sessão.',
   events: [{ description: 'Luta na ponte', participants: ['kenji', 'Ryuu Sombrio', 'Itachi'] }],
 };
+const LISTED: ListedCharacter = {
+  id: CHARACTER_ID, name: 'Kenji', kind: 'pc', visibility: 'public', ownedByMe: true,
+  techniques: [{ name: 'Canhão', customName: 'Kaminari Dama', powerLevel: 1 }], sheet: SHEET,
+};
 const SUMMARY: CharacterSummary = {
   id: CHARACTER_ID, name: 'Kenji', kind: 'pc', visibility: 'public', ownedByMe: true,
-  techniques: [{ name: 'Canhão', customName: 'Kaminari Dama', powerLevel: 1 }],
+  techniques: [{ name: 'Canhão', customName: 'Kaminari Dama', powerLevel: 1 }], stats: summarizeSheet(SHEET),
 };
 
 type Overrides = {
@@ -162,7 +168,7 @@ function setup(overrides: Overrides = {}) {
   const joinCampaign = vi.fn(overrides.joinCampaign ?? (() => Promise.resolve({ campaignId: CAMPAIGN.id })));
   const getCampaignRuleset = vi.fn(overrides.getCampaignRuleset ?? (() => Promise.resolve(NARUTO.name)));
   const createCharacter = vi.fn(overrides.createCharacter ?? (() => Promise.resolve({ id: CHARACTER_ID })));
-  const listCharacters = vi.fn(overrides.listCharacters ?? (() => Promise.resolve([SUMMARY])));
+  const listCharacters = vi.fn(overrides.listCharacters ?? (() => Promise.resolve([LISTED])));
   const deleteCharacter = vi.fn(overrides.deleteCharacter ?? (() => Promise.resolve(true)));
   const getCharacter = vi.fn(overrides.getCharacter ?? (() => Promise.resolve(DETAILS)));
   const applyChange = vi.fn(overrides.applyChange ?? (() => Promise.resolve({ id: CHANGE.id })));
@@ -678,6 +684,29 @@ describe('personagens', () => {
     const res = await invalid.post(base, pc(), token);
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'invalid_technique' });
+  });
+
+  it('a lista traz os números de destaque da ficha, calculados pelo módulo do sistema, e não a ficha', async () => {
+    const token = await makeToken(privateJwk);
+    const npc: ListedCharacter = { ...LISTED, id: 'd0000000-0000-4000-8000-000000000002', name: 'Vilão', kind: 'npc', ownedByMe: false, sheet: null };
+    const broken: ListedCharacter = { ...LISTED, id: 'd0000000-0000-4000-8000-000000000003', name: 'Antigo', sheet: { formato: 'velho' } };
+    const { get, getCampaignRuleset } = setup({ listCharacters: () => Promise.resolve([LISTED, npc, broken]) });
+    const { characters } = (await (await get(base, token)).json()) as { characters: CharacterSummary[] };
+    expect(characters.map((c) => [c.name, c.stats])).toEqual([
+      ['Kenji', [{ label: 'NC', value: 4 }, { label: 'Vitalidade', value: expect.any(Number) as number }, { label: 'Chakra', value: expect.any(Number) as number }, { label: 'Iniciativa', value: expect.any(Number) as number }]],
+      ['Vilão', null],
+      ['Antigo', null],
+    ]);
+    expect(characters[0]?.stats).toEqual(summarizeSheet(SHEET));
+    expect(characters.every((c) => !('sheet' in c))).toBe(true);
+    expect(getCampaignRuleset).toHaveBeenCalledWith({ id: USER_ID, accessToken: token }, CAMPAIGN.id);
+
+    // Sem módulo para o sistema da campanha (ou fora dela), os personagens vêm sem números.
+    for (const ruleset of ['Outro Sistema', null]) {
+      const other = setup({ getCampaignRuleset: () => Promise.resolve(ruleset) });
+      const listed = (await (await other.get(base, token)).json()) as { characters: CharacterSummary[] };
+      expect(listed.characters.map((c) => c.stats)).toEqual([null]);
+    }
   });
 
   it('lista os personagens e apaga um, com o token do usuário', async () => {

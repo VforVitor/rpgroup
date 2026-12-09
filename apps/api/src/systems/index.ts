@@ -1,4 +1,4 @@
-import { validateSheet as validateNarutoSheet } from './naruto-sns/sheet.ts';
+import { summarizeSheet as summarizeNarutoSheet, validateSheet as validateNarutoSheet } from './naruto-sns/sheet.ts';
 
 /**
  * O que o núcleo precisa de um módulo de sistema de regras. Tudo o que é específico do sistema
@@ -14,10 +14,17 @@ export type SheetValidation =
     }
   | { ok: false; problems: string[] };
 
-export type SystemModule = { validateSheet: (input: unknown) => SheetValidation };
+/** Um número de destaque da ficha, com o nome que a tela mostra ("Vitalidade", 44). */
+export type SheetStat = { label: string; value: number };
+
+export type SystemModule = {
+  validateSheet: (input: unknown) => SheetValidation;
+  /** Os números de destaque da ficha guardada, para a lista de personagens; null se a ficha não serve. */
+  summarize: (sheet: unknown) => SheetStat[] | null;
+};
 
 const SYSTEMS: Record<string, SystemModule> = {
-  'Naruto Shinobi no Sho': { validateSheet: validateNarutoSheet },
+  'Naruto Shinobi no Sho': { validateSheet: validateNarutoSheet, summarize: summarizeNarutoSheet },
 };
 
 /** O módulo do sistema de regras pelo nome, ou undefined se o sistema ainda não tem módulo. */

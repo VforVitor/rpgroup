@@ -17,7 +17,16 @@ import {
 } from './api.ts';
 import { NoteText } from './Notes.tsx';
 
-type Props = { apiUrl: string; accessToken: string; campaignId: string; sessionId: string; sessionNumber: number; isGm: boolean };
+type Props = {
+  apiUrl: string;
+  accessToken: string;
+  campaignId: string;
+  sessionId: string;
+  sessionNumber: number;
+  isGm: boolean;
+  /** Avisa a página que algo mudou na sessão, para ela atualizar as contagens das etapas. */
+  onChanged?: () => void;
+};
 
 /** Executa uma mudança da fila e recarrega o registro. */
 type Run = (change: () => Promise<void>) => void;
@@ -242,7 +251,7 @@ function ReviewSummary({ summary, run, ids }: { summary: NonNullable<SessionReco
  * fila de aprovação: as propostas primeiro, depois o que já foi aprovado. O RLS decide o que cada
  * um recebe; a tela só organiza.
  */
-export function RecordView({ apiUrl, accessToken, campaignId, sessionId, sessionNumber, isGm }: Props) {
+export function RecordView({ apiUrl, accessToken, campaignId, sessionId, sessionNumber, isGm, onChanged }: Props) {
   const [record, setRecord] = useState<SessionRecord | null>(null);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -266,6 +275,7 @@ export function RecordView({ apiUrl, accessToken, campaignId, sessionId, session
     setError(null);
     change()
       .then(load)
+      .then(() => onChanged?.())
       .catch(() => { setError('Não foi possível salvar a mudança. Recarregue e tente de novo.'); })
       .finally(() => { setBusy(false); });
   };
