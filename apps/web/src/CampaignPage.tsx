@@ -32,7 +32,7 @@ export function CampaignPage({ apiUrl, accessToken, campaignId, tab }: Props) {
   }, [apiUrl, accessToken, campaignId]);
 
   const back = (
-    <p>
+    <p className="back">
       <a href={paths.campanhas}>← Campanhas</a>
     </p>
   );

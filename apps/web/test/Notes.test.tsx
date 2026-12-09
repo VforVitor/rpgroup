@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SessionsPanel } from '../src/Sessions.tsx';
+import { NotesView } from '../src/Notes.tsx';
 
 const API_URL = 'http://api.test';
 const TOKEN = 'token-da-carla';
@@ -66,14 +66,10 @@ function stubApi(routes: Routes = {}) {
 const posts = (fetchFn: ReturnType<typeof stubApi>) =>
   fetchFn.mock.calls.filter(([, init]) => init?.method === 'POST').map(([u, init]) => [u, JSON.parse(init?.body as string) as unknown]);
 
-async function openNotes(isGm = false, session = 'Sessão 2') {
-  render(<SessionsPanel apiUrl={API_URL} accessToken={TOKEN} campaignId={CAMPAIGN_ID} campaignName="Campanha A" isGm={isGm} />);
-  const items = await screen.findAllByRole('listitem');
-  const item = items.find((li) => li.textContent.startsWith(session));
-  if (!item) throw new Error(`sem ${session}`);
-  fireEvent.click(within(item).getByRole('button', { name: 'Anotações' }));
-  const number = session.replace('Sessão ', '');
-  return screen.findByRole('group', { name: `Anotações da sessão ${number}` });
+/** As anotações de uma sessão, como na aba Anotações da página da sessão. */
+async function openNotes(isGm = false, session: typeof S1 | typeof S2 = S2) {
+  render(<NotesView apiUrl={API_URL} accessToken={TOKEN} campaignId={CAMPAIGN_ID} sessionId={session.id} sessionNumber={session.number} isGm={isGm} />);
+  return screen.findByRole('group', { name: `Anotações da sessão ${String(session.number)}` });
 }
 
 const noteItems = async (view: HTMLElement) =>
@@ -178,15 +174,10 @@ describe('anotações da sessão', () => {
     expect((await within(view).findByRole('alert')).textContent).toBe('Não foi possível excluir a anotação.');
   });
 
-  it('o botão abre e fecha, e cada sessão busca as suas', async () => {
+  it('cada sessão busca as suas', async () => {
     const fetchFn = stubApi({ lists: [[]] });
-    const view = await openNotes(false, 'Sessão 1');
-    expect(view).toBeTruthy();
+    await openNotes(false, S1);
     expect(fetchFn).toHaveBeenCalledWith(`${SESSIONS}/${S1.id}/notes`, { headers: { Authorization: `Bearer ${TOKEN}` } });
-    const button = screen.getAllByRole('button', { name: 'Anotações' })[1] as HTMLElement;
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(button);
-    expect(screen.queryByRole('group', { name: 'Anotações da sessão 1' })).toBeNull();
   });
 
   it('avisa quando não consegue carregar', async () => {

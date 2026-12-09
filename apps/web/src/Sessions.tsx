@@ -1,12 +1,11 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { createSession, deleteSession, fetchSessions, type Session } from './api.ts';
-import { NotesView } from './Notes.tsx';
-import { RecordView } from './SessionRecord.tsx';
+import { paths } from './router.ts';
 
 type Props = { apiUrl: string; accessToken: string; campaignId: string; campaignName: string; isGm: boolean };
 
 /** "2026-11-21" como "21/11/2026", sem passar por fuso horário. */
-function formatDate(iso: string): string {
+export function formatDate(iso: string): string {
   const [year, month, day] = iso.split('-');
   return `${day ?? ''}/${month ?? ''}/${year ?? ''}`;
 }
@@ -22,8 +21,6 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
   const [playedOn, setPlayedOn] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [notesOf, setNotesOf] = useState<string | null>(null);
-  const [recordOf, setRecordOf] = useState<string | null>(null);
 
   // O número sugerido é o seguinte ao da sessão mais recente.
   function show(list: Session[]) {
@@ -77,14 +74,11 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
         <ul aria-label="Sessões">
           {sessions.map((s) => (
             <li key={s.id}>
-              Sessão {s.number}
-              {s.playedOn ? ` · ${formatDate(s.playedOn)}` : ''}{' '}
-              <button type="button" aria-expanded={notesOf === s.id} onClick={() => { setNotesOf((current) => (current === s.id ? null : s.id)); }}>
-                Anotações
-              </button>{' '}
-              <button type="button" aria-expanded={recordOf === s.id} onClick={() => { setRecordOf((current) => (current === s.id ? null : s.id)); }}>
-                Registro
-              </button>
+              {/* A sessão abre a página dela, com o registro e as anotações. */}
+              <a href={paths.sessao(campaignId, s.id)}>
+                Sessão {s.number}
+                {s.playedOn ? ` · ${formatDate(s.playedOn)}` : ''}
+              </a>
               {isGm &&
                 (confirming === s.id ? (
                   <>
@@ -98,12 +92,6 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
                     <button type="button" onClick={() => { setConfirming(s.id); }}>Excluir</button>
                   </>
                 ))}
-              {recordOf === s.id && (
-                <RecordView apiUrl={apiUrl} accessToken={accessToken} campaignId={campaignId} sessionId={s.id} sessionNumber={s.number} isGm={isGm} />
-              )}
-              {notesOf === s.id && (
-                <NotesView apiUrl={apiUrl} accessToken={accessToken} campaignId={campaignId} sessionId={s.id} sessionNumber={s.number} isGm={isGm} />
-              )}
             </li>
           ))}
         </ul>

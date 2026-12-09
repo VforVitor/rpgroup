@@ -45,6 +45,7 @@ function stubFetch(status: number, body: unknown) {
     const url = input instanceof Request ? input.url : input.toString();
     if (url.endsWith('/campaigns')) return Promise.resolve(new Response(JSON.stringify({ campaigns: [] })));
     if (url.endsWith('/rulesets')) return Promise.resolve(new Response(JSON.stringify({ rulesets: [] })));
+    if (url.endsWith('/sessions')) return Promise.resolve(new Response(JSON.stringify({ sessions: [] })));
     return Promise.resolve(new Response(JSON.stringify(body), { status }));
   });
   vi.stubGlobal('fetch', fetchFn);
@@ -248,6 +249,14 @@ describe('com sessão', () => {
     stubFetch(200, ME);
     render(<App supabase={fakeSupabase(fakeSession()).client} apiUrl={API_URL} />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Campanha não encontrada' })).toBeTruthy();
+    expect(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Campanhas' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('na página de uma sessão, a aba Campanhas continua marcada', async () => {
+    window.location.hash = '#/campanhas/c0000000-0000-4000-8000-00000000000a/sessoes/f1000000-0000-4000-8000-000000000002/anotacoes';
+    stubFetch(200, ME);
+    render(<App supabase={fakeSupabase(fakeSession()).client} apiUrl={API_URL} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sessão não encontrada' })).toBeTruthy();
     expect(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Campanhas' }).getAttribute('aria-current')).toBe('page');
   });
 

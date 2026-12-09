@@ -60,8 +60,12 @@ function ReviewEvent({ event, characters, run, ids }: { event: RecordEvent; char
           <button type="button" onClick={() => { setEditing(null); }}>Cancelar</button>
         </p>
       )}
-      <p>
-        {STATUS[event.status]} · {event.visibility === 'public' ? 'visível para os jogadores' : 'oculto dos jogadores'}
+      {/* Os selos mostram de relance o que o mestre ainda precisa decidir. */}
+      <p className="meta">
+        <span className={`badge ${event.status}`}>{STATUS[event.status]}</span> ·{' '}
+        <span className={`badge ${event.visibility === 'public' ? 'public' : 'hidden'}`}>
+          {event.visibility === 'public' ? 'visível para os jogadores' : 'oculto dos jogadores'}
+        </span>
         {event.sourceAuthor !== null && ` · da anotação de ${event.sourceAuthor}`}
       </p>
       <p>
