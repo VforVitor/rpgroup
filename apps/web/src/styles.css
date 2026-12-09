@@ -1,8 +1,9 @@
 /*
- * Folha de estilo do app, na direção "livro de regras": papel claro e tinta escura, serifa nos
- * textos longos (regras, anotações, resumos), listas separadas por fios em vez de cartões, abas e
- * links sublinhados, botões retangulares e um único vermelho-escuro de destaque. Modo claro e
- * escuro seguem o aparelho. Celular primeiro: a mesa consulta no celular durante a sessão.
+ * Folha de estilo do app. Um app, não uma página de documentação, mas sem a cara genérica de
+ * interface gerada (cartões com sombra em tudo, pílulas, o azul padrão): paleta quente de papel e
+ * tinta com um vermelho-escuro de destaque, fios em vez de sombras, cantos discretos. Sem serifa na
+ * interface; serifa nos títulos e nos textos de leitura (regras, anotações, resumos, decisões).
+ * Modo claro e escuro seguem o aparelho. Celular primeiro: a mesa consulta no celular na sessão.
  *
  * Sem fontes nem recursos de fora (a CSP é `style-src 'self'` e `font-src 'self'`) e sem estilo
  * inline: as fontes são as do sistema, e o Vite publica este arquivo como .css da própria origem.
@@ -71,9 +72,16 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Textos de leitura: o texto do livro, anotações, resumos e decisões. */
+.reading {
   font-family: var(--serif);
-  font-size: 17px;
-  line-height: 1.55;
+  font-size: 1.0625rem;
+  line-height: 1.6;
 }
 
 h1,
@@ -91,7 +99,7 @@ h1 {
   letter-spacing: -0.01em;
 }
 
-/* Subtítulos em versalete, como os títulos de seção de um livro. */
+/* Subtítulos de seção: pequenos, em maiúsculas, em sem serifa. */
 h4 {
   margin-top: 16px;
   font-family: var(--sans);
@@ -112,29 +120,23 @@ a {
   text-underline-offset: 3px;
 }
 
-a:hover {
-  text-decoration-thickness: 2px;
+/* Links de navegação não são sublinhados; o realce aparece ao passar o dedo ou o mouse. */
+.back a,
+.tabs a,
+.subtabs a,
+ul[aria-label='Suas campanhas'] a,
+ul[aria-label='Sessões'] a {
+  text-decoration: none;
+}
+
+.back a:hover,
+ul[aria-label='Sessões'] a:hover {
+  text-decoration: underline;
 }
 
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-/* Controles e navegação em sem serifa: é interface, não texto de leitura. */
-button,
-input,
-select,
-textarea,
-label,
-legend,
-summary,
-nav,
-.topbar,
-.meta,
-[role='alert'],
-[role='status'] {
-  font-family: var(--sans);
 }
 
 /* Esqueleto: cabeçalho, abas e conteúdo */
@@ -270,6 +272,7 @@ button {
   border-radius: var(--corner);
   background: var(--paper);
   color: var(--ink);
+  font: inherit;
   font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
@@ -297,8 +300,10 @@ button.quiet {
   border-color: transparent;
   background: transparent;
   color: var(--ink-soft);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+}
+
+button.quiet:hover:not(:disabled) {
+  border-color: var(--rule-strong);
 }
 
 button:disabled {
@@ -352,9 +357,7 @@ textarea {
   font-weight: 400;
 }
 
-/* Texto longo (ficha, anotação, decisão) se escreve como se lê: em serifa. */
 textarea {
-  font-family: var(--serif);
   line-height: 1.5;
   resize: vertical;
 }
@@ -496,7 +499,6 @@ dl {
   grid-template-columns: max-content 1fr;
   gap: 2px 16px;
   margin: 8px 0 12px;
-  font-family: var(--sans);
   font-size: 0.9375rem;
 }
 
@@ -554,57 +556,83 @@ details.create {
 details.create > summary {
   display: inline-flex;
   align-items: center;
-  color: var(--accent);
+  min-height: var(--touch);
+  padding: 8px 16px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--corner);
+  color: var(--ink);
+  font-size: 0.9375rem;
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
   list-style: none;
+}
+
+details.create > summary:hover {
+  border-color: var(--ink);
+}
+
+details.create[open] > summary {
+  margin-bottom: 8px;
+  background: var(--paper-2);
 }
 
 details.create > summary::-webkit-details-marker {
   display: none;
 }
 
+/* O triângulo diz que o formulário abre ali mesmo, sem trocar de tela. */
 details.create > summary::after {
-  content: ' →';
+  content: ' ▾';
   white-space: pre;
 }
 
 details.create[open] > summary::after {
-  content: ' ↓';
+  content: ' ▴';
 }
 
 details.create > form {
   padding: 4px 0 8px 14px;
-  border-left: 2px solid var(--rule-strong);
+  border-left: 2px solid var(--rule);
 }
 
 /* Lista de campanhas: o nome é o link, e a linha inteira responde ao toque. */
 
 ul[aria-label='Suas campanhas'] > li {
   position: relative;
+  padding: 12px 32px 12px 8px;
+}
+
+ul[aria-label='Suas campanhas'] > li:hover {
+  background: var(--paper-2);
+}
+
+/* A seta diz que a linha leva a outra tela. */
+ul[aria-label='Suas campanhas'] > li::after {
+  content: '›';
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  color: var(--ink-soft);
+  font-size: 1.5rem;
+  line-height: 1;
 }
 
 ul[aria-label='Suas campanhas'] > li a {
-  font-family: var(--serif);
-  font-size: 1.1875rem;
-  text-decoration: none;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
 }
 
+/* O link cobre a linha toda, para o toque no celular. */
 ul[aria-label='Suas campanhas'] > li a::after {
   content: '';
   position: absolute;
   inset: 0;
 }
 
-ul[aria-label='Suas campanhas'] > li:hover a {
-  text-decoration: underline;
-}
-
 ul[aria-label='Suas campanhas'] > li p {
   margin: 2px 0 0;
   color: var(--ink-soft);
-  font-family: var(--sans);
   font-size: 0.9375rem;
 }
 
@@ -619,13 +647,11 @@ ul[aria-label='Suas campanhas'] > li p {
 }
 
 .campaign header p {
-  font-family: var(--sans);
   font-size: 0.9375rem;
 }
 
 .back {
   margin: 0;
-  font-family: var(--sans);
   font-size: 0.9375rem;
 }
 
@@ -683,10 +709,13 @@ ul[aria-label='Sessões'] > li > a {
 }
 
 .badge {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--corner);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .badge.proposed {
@@ -724,10 +753,6 @@ section[aria-label='Decisões do mestre'] p {
 }
 
 section[aria-label='Decisões do mestre'] strong {
-  font-family: var(--sans);
-  font-size: 0.8125rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--accent);
 }
 

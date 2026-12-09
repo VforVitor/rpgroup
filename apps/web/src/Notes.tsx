@@ -10,7 +10,7 @@ const MAX_NOTE_LENGTH = 20000;
 export function NoteText({ content }: { content: string }) {
   const lines = content.split('\n');
   return (
-    <p>
+    <p className="reading">
       {lines.map((line, index) => (
         // As linhas não mudam de lugar (a anotação não é editada), então o índice serve de chave.
         <span key={index}>
