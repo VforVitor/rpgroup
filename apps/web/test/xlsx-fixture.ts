@@ -16,7 +16,12 @@ type Options = {
   absoluteTargets?: boolean;
 };
 
-const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/**
+ * Escapa o texto para XML, tanto em conteúdo de elemento quanto em valor de atributo: aspas também,
+ * porque nomes de aba vão em name="...".
+ */
+const escape = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
 /** Um zip simples, com as partes dadas, guardadas ou comprimidas. */
 export function zip(files: Record<string, string | Uint8Array>, deflate = false, overrides: { method?: number; size?: number } = {}): ArrayBuffer {

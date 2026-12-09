@@ -26,6 +26,15 @@ describe('readXlsx', () => {
     });
   });
 
+  it('nomes de aba e textos com aspas e apóstrofos chegam inteiros', async () => {
+    const name = `Aba "1" d'água`;
+    const sheets: FixtureSheet[] = [{ name, cells: { A1: 'Ele disse "oi" & saiu' } }];
+    const book = await readXlsx(buildXlsx(sheets));
+    expect(book.sheetNames).toEqual([name]);
+    const cells = await book.sheet(name);
+    expect(cells?.get('A1')).toBe('Ele disse "oi" & saiu');
+  });
+
   it('uma aba que não existe devolve null', async () => {
     const book = await readXlsx(buildXlsx(SHEETS));
     expect(await book.sheet('INVENTÁRIO')).toBeNull();
