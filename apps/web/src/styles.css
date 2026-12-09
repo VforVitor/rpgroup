@@ -1,62 +1,57 @@
 /*
- * Folha de estilo do app. Celular primeiro: a mesa consulta no celular durante a sessão, e a tela
- * se ajusta a telas largas. Visual sóbrio e neutro, com modo claro e escuro seguindo o aparelho.
+ * Folha de estilo do app. Um app, não uma página de documentação, mas sem a cara genérica de
+ * interface gerada (cartões com sombra em tudo, pílulas, o azul padrão): paleta quente de papel e
+ * tinta com um vermelho-escuro de destaque, fios em vez de sombras, cantos discretos. Sem serifa na
+ * interface; serifa nos títulos e nos textos de leitura (regras, anotações, resumos, decisões).
+ * Modo claro e escuro seguem o aparelho. Celular primeiro: a mesa consulta no celular na sessão.
  *
  * Sem fontes nem recursos de fora (a CSP é `style-src 'self'` e `font-src 'self'`) e sem estilo
- * inline: o Vite publica este arquivo como .css da própria origem.
+ * inline: as fontes são as do sistema, e o Vite publica este arquivo como .css da própria origem.
  *
- * As telas usam papéis e rótulos de acessibilidade (listas com aria-label, grupos, alertas), e boa
- * parte do estilo se apoia neles: assim o que o leitor de tela entende e o que se vê andam juntos.
+ * As telas usam papéis e rótulos de acessibilidade (listas com aria-label, grupos, alertas), e
+ * boa parte do estilo se apoia neles: o que o leitor de tela entende e o que se vê andam juntos.
  */
 
-/* Cores e medidas */
+/* Papel, tinta e medidas */
 
 :root {
   color-scheme: light dark;
 
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --surface-2: #eef0f4;
-  --text: #1c1f24;
-  --muted: #5b6270;
-  --border: #d6dae1;
-  --accent: #2b5bd7;
-  --accent-text: #ffffff;
-  --accent-soft: #e6edfc;
-  --danger: #b3261e;
-  --danger-soft: #fbe9e7;
-  --ok: #1e7a46;
-  --ok-soft: #e5f4ea;
-  --warn: #8a5a00;
-  --warn-soft: #fdf1d6;
-  --focus: #2b5bd7;
+  --paper: #f8f5ee;
+  --paper-2: #efe9dd;
+  --ink: #221e19;
+  --ink-soft: #5e564b;
+  --rule: #d9d0bf;
+  --rule-strong: #b9ad97;
+  --accent: #8c2a1f;
+  --accent-ink: #fbf7f0;
+  --accent-wash: #f3e4dc;
+  --danger: #a3241a;
+  --ok: #33603c;
+  --warn: #8a5a12;
 
-  --radius: 10px;
-  --space: 16px;
+  --serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'Times New Roman', serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --gutter: 16px;
   --touch: 44px;
-  --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 1px 1px rgb(0 0 0 / 4%);
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --corner: 3px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111317;
-    --surface: #1a1d23;
-    --surface-2: #23272f;
-    --text: #e7e9ee;
-    --muted: #a2a9b6;
-    --border: #343a45;
-    --accent: #8ab0ff;
-    --accent-text: #0d1424;
-    --accent-soft: #1f2a44;
-    --danger: #ff8a80;
-    --danger-soft: #3a1d1b;
-    --ok: #7fd7a1;
-    --ok-soft: #17311f;
-    --warn: #f3c76a;
-    --warn-soft: #3a2f14;
-    --focus: #8ab0ff;
-    --shadow: none;
+    --paper: #17140f;
+    --paper-2: #211d17;
+    --ink: #ebe4d6;
+    --ink-soft: #ab9f8c;
+    --rule: #3a342a;
+    --rule-strong: #5a5143;
+    --accent: #e38a72;
+    --accent-ink: #1a120d;
+    --accent-wash: #33211b;
+    --danger: #f08b7d;
+    --ok: #9ccaa5;
+    --warn: #e3bd73;
   }
 }
 
@@ -75,27 +70,44 @@ html {
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
   font-size: 16px;
   line-height: 1.5;
+}
+
+/* Textos de leitura: o texto do livro, anotações, resumos e decisões. */
+.reading {
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  line-height: 1.6;
 }
 
 h1,
 h2,
 h3,
 h4 {
-  line-height: 1.25;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: 1.75rem;
+  letter-spacing: -0.01em;
 }
 
+/* Subtítulos de seção: pequenos, em maiúsculas, em sem serifa. */
 h4 {
-  font-size: 1rem;
+  margin-top: 16px;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
 }
 
 p {
@@ -104,14 +116,30 @@ p {
 
 a {
   color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* Links de navegação não são sublinhados; o realce aparece ao passar o dedo ou o mouse. */
+.back a,
+.tabs a,
+.subtabs a,
+ul[aria-label='Suas campanhas'] a,
+ul[aria-label='Sessões'] a {
+  text-decoration: none;
+}
+
+.back a:hover,
+ul[aria-label='Sessões'] a:hover {
+  text-decoration: underline;
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* Esqueleto: barra do topo, abas e conteúdo */
+/* Esqueleto: cabeçalho, abas e conteúdo */
 
 .app {
   min-height: 100vh;
@@ -122,12 +150,14 @@ a {
   top: 0;
   z-index: 10;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 12px;
-  padding: 8px var(--space);
-  padding-top: max(8px, env(safe-area-inset-top));
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  padding: 10px var(--gutter);
+  padding-top: max(10px, env(safe-area-inset-top));
+  /* Em tela larga, o conteúdo do cabeçalho se alinha à coluna do texto (760px). */
+  padding-inline: max(var(--gutter), calc((100% - 760px) / 2 + var(--gutter)));
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
 }
 
 .topbar p {
@@ -135,12 +165,16 @@ a {
 }
 
 .brand {
+  font-family: var(--serif);
+  font-size: 1.0625rem;
   font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .topbar .who {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -152,8 +186,8 @@ a {
   inset: auto 0 0;
   z-index: 10;
   display: flex;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
+  background: var(--paper);
+  border-top: 1px solid var(--rule-strong);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -162,129 +196,148 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 56px;
-  color: var(--muted);
+  min-height: 54px;
+  color: var(--ink-soft);
   font-weight: 600;
   text-decoration: none;
 }
 
 .tabs a[aria-current='page'] {
-  color: var(--accent);
-  box-shadow: inset 0 3px 0 var(--accent);
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 8px;
 }
 
 .page {
-  max-width: 880px;
+  max-width: 760px;
   margin: 0 auto;
-  padding: var(--space);
-  /* Espaço para as abas fixas embaixo. */
-  padding-bottom: calc(56px + 2 * var(--space) + env(safe-area-inset-bottom));
+  padding: 20px var(--gutter);
+  padding-bottom: calc(54px + 32px + env(safe-area-inset-bottom));
 }
 
-/* Em tela larga, as abas sobem para o topo. */
 @media (min-width: 768px) {
   .tabs {
-    position: sticky;
-    top: 57px;
-    justify-content: center;
+    position: static;
+    justify-content: flex-start;
+    gap: 28px;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 var(--gutter);
     border-top: 0;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 0;
+    border-bottom: 1px solid var(--rule);
   }
 
   .tabs a {
     flex: 0 0 auto;
-    min-height: 48px;
-    padding: 0 24px;
-  }
-
-  .tabs a[aria-current='page'] {
-    box-shadow: inset 0 -3px 0 var(--accent);
+    min-height: 46px;
   }
 
   .page {
-    padding: 24px;
+    padding: 28px var(--gutter) 48px;
   }
 }
 
 .loading {
-  padding: var(--space);
-  color: var(--muted);
+  padding: var(--gutter);
+  color: var(--ink-soft);
+  font-style: italic;
 }
 
 /* Login */
 
 .login {
-  max-width: 420px;
+  max-width: 440px;
   margin: 0 auto;
-  padding: 48px var(--space);
+  padding: 56px var(--gutter);
 }
 
 .login .brand {
-  color: var(--muted);
-  margin-bottom: 24px;
+  margin-bottom: 32px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--ink);
 }
 
 .login form {
-  display: grid;
-  gap: 12px;
-  margin-top: 16px;
+  margin-top: 20px;
 }
 
-/* Botões */
+/* Botões: retângulos simples. O principal é cheio; os outros, contornados. */
 
 button {
   min-height: var(--touch);
   padding: 8px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--corner);
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
+  font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
 }
 
 button:hover:not(:disabled) {
-  background: var(--surface-2);
+  border-color: var(--ink);
 }
 
 button[type='submit'] {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent-text);
+  color: var(--accent-ink);
 }
 
 button[type='submit']:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(1.08);
+  border-color: var(--accent);
+  filter: brightness(1.1);
 }
 
 button.quiet {
   min-height: 36px;
-  padding: 4px 12px;
+  padding: 4px 8px;
   border-color: transparent;
   background: transparent;
-  color: var(--muted);
+  color: var(--ink-soft);
+}
+
+button.quiet:hover:not(:disabled) {
+  border-color: var(--rule-strong);
 }
 
 button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 button[aria-expanded='true'] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--ink);
+  background: var(--paper-2);
 }
 
-/* Formulários: o rótulo envolve o campo e fica em cima dele. */
+/* Ações destrutivas: o texto em vermelho; a confirmação, cheia. */
+button.danger {
+  color: var(--danger);
+}
+
+button.danger-confirm {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--accent-ink);
+}
+
+/* Formulários: o rótulo fica em cima do campo. */
+
+form {
+  display: grid;
+  gap: 14px;
+}
 
 label {
   display: grid;
   gap: 4px;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 
@@ -293,26 +346,32 @@ select,
 textarea {
   width: 100%;
   min-height: var(--touch);
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+  padding: 8px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--corner);
+  background: var(--paper);
+  color: var(--ink);
   /* 16px evita o zoom automático do iOS ao tocar no campo. */
-  font: inherit;
+  font-family: var(--sans);
   font-size: 16px;
   font-weight: 400;
 }
 
 textarea {
+  line-height: 1.5;
   resize: vertical;
 }
 
-/* Caixa de seleção ao lado do texto, com área de toque confortável. */
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--ink);
+}
+
 label:has(> input[type='checkbox']) {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: var(--touch);
   font-weight: 400;
 }
@@ -323,339 +382,22 @@ input[type='checkbox'] {
   accent-color: var(--accent);
 }
 
-form {
-  display: grid;
-  gap: 12px;
-}
-
 fieldset {
   display: grid;
   gap: 12px;
   margin: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
 }
 
 legend {
-  padding: 0 4px;
-  font-weight: 600;
-}
-
-/* Painéis que abrem dentro de uma lista: um bloco recuado, com borda. */
-
-[role='group'] {
-  display: grid;
-  gap: 12px;
-  margin: 12px 0;
-  padding: 12px;
-  border-left: 3px solid var(--accent-soft);
-  background: var(--surface-2);
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-
-/* Listas de dados viram cartões. */
-
-main ul[aria-label],
-main ol[aria-label] {
-  display: grid;
-  gap: 8px;
-  margin: 12px 0;
-  padding: 0;
-  list-style: none;
-}
-
-main ul[aria-label] > li,
-main ol[aria-label] > li {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  overflow-wrap: anywhere;
-}
-
-/* Uma lista dentro de um cartão (participantes, sugestões) é mais leve: sem borda nem sombra. */
-main li ul[aria-label] > li,
-main li ol[aria-label] > li {
-  padding: 4px 8px;
-  border: 0;
-  background: var(--surface-2);
-  box-shadow: none;
-}
-
-/* Botões dentro de um cartão ficam lado a lado, com espaço para o dedo. */
-main li button {
-  margin: 4px 4px 4px 0;
-}
-
-/* Seções da página */
-
-main > section {
-  display: grid;
-  gap: 16px;
-}
-
-/* Detalhes recolhíveis (entradas do livro) */
-
-details > summary {
-  min-height: var(--touch);
-  padding: 8px 0;
-  cursor: pointer;
-}
-
-dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px 12px;
-  margin: 8px 0;
-}
-
-dt {
-  color: var(--muted);
-}
-
-dd {
-  margin: 0;
-}
-
-/* Mensagens */
-
-[role='alert'] {
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-[role='status'] {
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  background: var(--ok-soft);
-  color: var(--ok);
-}
-
-/* A barra do topo usa um alerta curto, sem bloco. */
-.topbar [role='alert'] {
-  margin-left: auto;
-  padding: 4px 8px;
-}
-
-/* Texto secundário */
-
-.muted {
-  color: var(--muted);
-}
-
-/* Lista de campanhas: o cartão inteiro leva à página da campanha. */
-
-ul[aria-label='Suas campanhas'] > li {
-  position: relative;
-}
-
-ul[aria-label='Suas campanhas'] > li a {
-  color: var(--text);
-  text-decoration: none;
-  font-size: 1.125rem;
-}
-
-/* O link cobre o cartão todo, para o toque no celular. */
-ul[aria-label='Suas campanhas'] > li a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius);
-}
-
-ul[aria-label='Suas campanhas'] > li p {
-  margin: 4px 0 0;
-  color: var(--muted);
-}
-
-/* Página de uma campanha */
-
-.campaign header h1 {
-  margin-bottom: 4px;
-}
-
-.back {
-  margin: 0;
-}
-
-.back a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  text-decoration: none;
-}
-
-/* Abas da campanha: rolam na horizontal quando não cabem no celular. */
-.subtabs {
-  display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--border);
-  scrollbar-width: none;
-}
-
-.subtabs a {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 0.9375rem;
-  color: var(--muted);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.subtabs a[aria-current='page'] {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-/* O painel da aba é o conteúdo da página: sem o recuo dos painéis que abrem numa lista. */
-.tab-content > [role='group'] {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
-/* Lista de sessões: cada sessão é um link para a página dela. */
-
-ul[aria-label='Sessões'] > li > a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  margin-right: 8px;
-  font-weight: 600;
-}
-
-/* Fila de aprovação: selos de status e de visibilidade. */
-
-.meta {
-  color: var(--muted);
-}
-
-.badge {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 999px;
+  padding: 0 8px 0 0;
   font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.badge.proposed {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-
-.badge.approved {
-  background: var(--ok-soft);
-  color: var(--ok);
-}
-
-.badge.hidden {
-  background: var(--surface-2);
-  color: var(--muted);
-}
-
-.badge.public {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-/* Títulos das seções da fila e do resumo. */
-.tab-content h4 {
-  margin-top: 8px;
-}
-
-/* Estado vazio: um espaço tracejado, não um parágrafo solto. */
-
-.empty {
-  margin: 8px 0;
-  padding: 16px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  color: var(--muted);
-  text-align: center;
-}
-
-/* Ações destrutivas: Excluir e Descartar em vermelho; a confirmação, cheia. */
-
-button.danger {
-  color: var(--danger);
-}
-
-button.danger-confirm {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--surface);
-}
-
-button.danger-confirm:hover:not(:disabled) {
-  background: var(--danger);
-  filter: brightness(1.08);
-}
-
-/* Formulários de criação recolhidos: a lista vem primeiro, e o formulário abre ao tocar. */
-
-details.create {
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-details.create > summary {
-  display: flex;
-  align-items: center;
-  min-height: var(--touch);
-  padding: 8px 12px;
-  color: var(--accent);
-  font-weight: 600;
-  list-style: none;
-}
-
-details.create > summary::-webkit-details-marker {
-  display: none;
-}
-
-details.create > summary::before {
-  content: '+';
-  width: 1.25em;
-  font-size: 1.25rem;
-  line-height: 1;
-}
-
-details.create[open] > summary::before {
-  content: '−';
-}
-
-details.create > form {
-  padding: 0 12px 12px;
-}
-
-/* Na busca do livro, a decisão do mestre vem em destaque, antes do texto do livro (ADR-35). */
-
-section[aria-label='Decisões do mestre'] {
-  display: grid;
-  gap: 8px;
-  margin: 8px 0;
-}
-
-section[aria-label='Decisões do mestre'] > div {
-  padding: 12px;
-  border-left: 4px solid var(--accent);
-  border-radius: 0 var(--radius) var(--radius) 0;
-  background: var(--accent-soft);
-}
-
-section[aria-label='Decisões do mestre'] p {
-  margin: 0 0 4px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
 }
 
 /* Em tela larga, os botões dos formulários não ocupam a linha toda. */
@@ -665,6 +407,353 @@ section[aria-label='Decisões do mestre'] p {
     justify-self: start;
     min-width: 160px;
   }
+}
+
+/* Listas de dados: linhas separadas por fios, como o índice de um livro. */
+
+main ul[aria-label],
+main ol[aria-label] {
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+main ul[aria-label] > li,
+main ol[aria-label] > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
+/* Listas numeradas (eventos) mostram o número na margem. */
+main ol[aria-label] {
+  counter-reset: item;
+}
+
+main ol[aria-label] > li {
+  counter-increment: item;
+  position: relative;
+  padding-left: 2em;
+}
+
+main ol[aria-label] > li::before {
+  content: counter(item) '.';
+  position: absolute;
+  left: 0;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Uma lista dentro de uma linha (participantes, sugestões) fica recuada e mais discreta. */
+main li ul[aria-label],
+main li ol[aria-label] {
+  margin: 8px 0 4px;
+  padding-left: 12px;
+  border-top: 0;
+  border-left: 2px solid var(--rule);
+}
+
+main li ul[aria-label] > li,
+main li ol[aria-label] > li {
+  padding: 4px 0;
+  border-bottom: 0;
+}
+
+/* Botões numa linha ficam lado a lado, com espaço para o dedo. */
+main li button {
+  margin: 4px 6px 4px 0;
+}
+
+/* Painéis que abrem dentro de uma lista: recuados, com um fio na margem. */
+
+[role='group'] {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 4px 0 4px 14px;
+  border-left: 2px solid var(--rule-strong);
+}
+
+main > section {
+  display: grid;
+  gap: 18px;
+}
+
+/* Entradas do livro (recolhíveis) */
+
+details > summary {
+  min-height: var(--touch);
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+details > summary strong {
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 16px;
+  margin: 8px 0 12px;
+  font-size: 0.9375rem;
+}
+
+dt {
+  color: var(--ink-soft);
+}
+
+dd {
+  margin: 0;
+}
+
+/* Mensagens: uma linha com fio na margem, sem caixa colorida. */
+
+[role='alert'],
+[role='status'] {
+  margin: 4px 0;
+  padding: 6px 0 6px 12px;
+  border-left: 3px solid;
+  font-size: 0.9375rem;
+}
+
+[role='alert'] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+[role='status'] {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.topbar [role='alert'] {
+  margin-left: auto;
+  padding: 2px 0 2px 8px;
+}
+
+/* Texto secundário e estados vazios */
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.empty {
+  margin: 8px 0;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+/* Formulários de criação recolhidos: um link de texto que abre o formulário. */
+
+details.create {
+  margin: 4px 0;
+}
+
+details.create > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 8px 16px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--corner);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  list-style: none;
+}
+
+details.create > summary:hover {
+  border-color: var(--ink);
+}
+
+details.create[open] > summary {
+  margin-bottom: 8px;
+  background: var(--paper-2);
+}
+
+details.create > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* O triângulo diz que o formulário abre ali mesmo, sem trocar de tela. */
+details.create > summary::after {
+  content: ' ▾';
+  white-space: pre;
+}
+
+details.create[open] > summary::after {
+  content: ' ▴';
+}
+
+details.create > form {
+  padding: 4px 0 8px 14px;
+  border-left: 2px solid var(--rule);
+}
+
+/* Lista de campanhas: o nome é o link, e a linha inteira responde ao toque. */
+
+ul[aria-label='Suas campanhas'] > li {
+  position: relative;
+  padding: 12px 32px 12px 8px;
+}
+
+ul[aria-label='Suas campanhas'] > li:hover {
+  background: var(--paper-2);
+}
+
+/* A seta diz que a linha leva a outra tela. */
+ul[aria-label='Suas campanhas'] > li::after {
+  content: '›';
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  color: var(--ink-soft);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+ul[aria-label='Suas campanhas'] > li a {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+/* O link cobre a linha toda, para o toque no celular. */
+ul[aria-label='Suas campanhas'] > li a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+ul[aria-label='Suas campanhas'] > li p {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+/* Páginas de campanha e de sessão */
+
+.campaign header {
+  padding-bottom: 4px;
+}
+
+.campaign header h1 {
+  margin-bottom: 2px;
+}
+
+.campaign header p {
+  font-size: 0.9375rem;
+}
+
+.back {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+}
+
+/* Abas da campanha e da sessão: texto, com a atual sublinhada. Rolam se não couberem. */
+.subtabs {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--rule);
+  scrollbar-width: none;
+}
+
+.subtabs a {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.subtabs a[aria-current='page'] {
+  color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+/* O painel da aba é o conteúdo da página: sem o recuo dos painéis que abrem numa lista. */
+.tab-content > [role='group'] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Lista de sessões: cada sessão é um link. */
+ul[aria-label='Sessões'] > li > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  margin-right: 8px;
+  font-weight: 700;
+}
+
+/* Fila de aprovação: o estado em versalete, como uma anotação na margem. */
+
+.meta {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--corner);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.badge.proposed {
+  color: var(--warn);
+}
+
+.badge.approved {
+  color: var(--ok);
+}
+
+.badge.hidden {
+  color: var(--ink-soft);
+}
+
+.badge.public {
+  color: var(--accent);
+}
+
+/* Na busca do livro, a decisão do mestre é uma nota de margem antes do texto do livro (ADR-35). */
+
+section[aria-label='Decisões do mestre'] {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+section[aria-label='Decisões do mestre'] > div {
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-wash);
+}
+
+section[aria-label='Decisões do mestre'] p {
+  margin: 0 0 4px;
+}
+
+section[aria-label='Decisões do mestre'] strong {
+  color: var(--accent);
 }
 
 /* Respeita quem pede menos movimento. */

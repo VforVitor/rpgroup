@@ -114,7 +114,7 @@ function Entry({ entry, open }: { entry: RuleEntry; open: boolean }) {
         As quebras de linha viram <br>, sem estilo inline, que a CSP (style-src 'self') não permite.
       */}
       {entry.rulings.length > 0 && <p>Texto do livro:</p>}
-      <p>
+      <p className="reading">
         {entry.body.split('\n').map((line, i) => (
           <span key={i}>
             {i > 0 && <br />}
