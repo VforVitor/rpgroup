@@ -180,7 +180,7 @@ PCs são os personagens dos jogadores; NPCs são os personagens controlados pelo
 
 O jogador aplica as mudanças na ficha e nas técnicas do próprio personagem, sem esperar o mestre (ADR-54). O código valida o resultado contra as regras do sistema, e a mudança e o registro em `character_changes` acontecem **na mesma transação**, pela função `apply_character_change`. Depois da criação, ela é o único caminho para mudar a ficha ou tirar uma técnica: ninguém tem update em `characters` nem delete em `character_techniques`, então o histórico não fica para trás. O mestre muda qualquer personagem e desfaz com uma mudança de correção. As mudanças registradas formam o histórico de cada personagem (caso de uso 2).
 
-As fichas existentes entram no sistema por uma **conversão única** para o schema do módulo, sem importador de PDF (ADR-31).
+As fichas entram no sistema em JSON, no schema do módulo, ou **importadas da planilha Excel da mesa**: o navegador lê o arquivo com um leitor próprio e converte as células conhecidas para a ficha, sem LLM, e o jogador confere antes de salvar. Não há importador de PDF (ADR-31, atualização de dezembro de 2026).
 
 ### 3.4 Documentos da campanha
 
@@ -451,7 +451,7 @@ O provedor é a Cloudflare Workers AI (ADR-52), com um cliente `fetch` no format
 
 ### 5.3 Fichas de personagem
 
-Fichas novas são criadas por formulário, seguindo o schema do módulo do sistema. As fichas existentes são convertidas uma única vez, à mão ou com ajuda de um LLM, sempre validadas pelo schema. O PDF das fichas atuais não tem campos de formulário, e um importador robusto custaria mais que a conversão de poucas fichas (ADR-31).
+A ficha chega em JSON, no schema do módulo do sistema, ou é importada da planilha Excel que a mesa usa: o modelo guarda cada valor numa célula fixa, os rótulos são conferidos antes de ler, e a conversão é só código (`systems/naruto-sns-xlsx.ts` no frontend). O PDF das fichas atuais não tem campos de formulário, e por isso continua sem importador (ADR-31).
 
 A validação da ficha fica no módulo do sistema e não usa LLM: recalcula vitalidade, chakra, Habilidades de Combate, perícias e iniciativa pelas regras do livro e pelos modificadores das aptidões (como Acuidade, Reflexos e Chakra Expandido), aponta onde os totais escritos divergem e quais regras de criação foram quebradas (pontos da Tabela de Evolução, limites de atributo e de perícia, valores base). Uma regra quebrada impede o salvamento; o personagem e as técnicas são salvos numa transação só, pela função `create_character` (ADR-51).
 
