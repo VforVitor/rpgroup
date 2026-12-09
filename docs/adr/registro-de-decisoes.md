@@ -308,13 +308,22 @@ Siglas e termos técnicos estão em `docs/glossario.md`.
 
 **Motivo:** os jogadores dão nomes próprios às técnicas ("Kaminari Dama" é o efeito Canhão do Raiton). Sem essa ligação, uma consulta pelo nome personalizado não encontraria nada no livro.
 
-### ADR-31 — Ficha só com o estado atual, sem importador de PDF
+### ADR-31 — Ficha só com o estado atual; importação da planilha da mesa, sem importador de PDF
 
-**Status:** Aceita
+**Status:** Aceita. Atualizada em dezembro de 2026: a ficha pode ser importada da planilha Excel que a mesa usa (veja o fim desta decisão).
 
 **Decisão:** a ficha guarda apenas o estado atual do personagem; o planejamento de evolução fica fora do sistema. As fichas existentes são convertidas uma única vez para o schema do módulo, sem um importador de PDF.
 
 **Motivo:** misturar estado e planejamento faria o assistente tratar como adquirido algo que o jogador só planeja. Quanto ao importador: o PDF das fichas atuais não tem campos de formulário, os valores são separados dos rótulos na extração, e converter poucas fichas uma vez custa muito menos do que construir um importador robusto.
+
+**Atualização (dezembro de 2026): importação da planilha Excel.** Para a mesa usar o app, escrever a ficha em JSON trava o jogador comum. A planilha que a mesa usa (o modelo "Ficha SnS", com as abas PRINCIPAL e PODERES E APTIDÕES) guarda cada valor numa célula fixa, então a ficha pode ser lida **por código, sem LLM**:
+
+- O NC, os atributos, os valores base das Habilidades de Combate, os pontos de cada perícia e as aptidões vêm de células conhecidas. Antes de ler, os rótulos do modelo são conferidos; uma planilha de outro formato é recusada, em vez de virar uma ficha errada.
+- As aptidões planejadas para outro NC ("NC 6 | …") ficam de fora: a ficha continua guardando só o estado atual. Os poderes e técnicas são texto livre na planilha e continuam escolhidos na busca do livro. Os pontos concedidos pelo mestre não estão na planilha e são informados na tela.
+- O arquivo é lido **no navegador, por um leitor próprio** (um .xlsx é um zip com XML), sem dependência nova: ele não sai do aparelho, e só a ficha convertida vai para a API, que a valida como sempre. O jogador confere o relatório antes de salvar.
+- **O PDF continua fora**, pelo motivo acima. Ler o PDF exigiria o LLM, com custo de cota e risco de valores errados; como quem tem o PDF quase sempre tem a planilha de origem, o ganho seria pequeno. Fica como alternativa se aparecer quem só tenha o PDF.
+
+**Custo aceito:** a importação depende do modelo de planilha da mesa; se o modelo mudar, a conversão precisa ser ajustada (os rótulos conferidos avisam em vez de ler errado). A conversão foi conferida contra uma ficha real da mesa, só localmente: fichas reais não entram no repositório, e os testes usam planilhas sintéticas.
 
 ## Modelo e segurança
 
