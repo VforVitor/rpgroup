@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SessionsPanel } from '../src/Sessions.tsx';
+import { RecordView } from '../src/SessionRecord.tsx';
 
 const API_URL = 'http://api.test';
 const TOKEN = 'token-da-ana';
@@ -70,10 +70,9 @@ const changes = (fetchFn: ReturnType<typeof stubApi>) =>
     .filter(([, init]) => (init?.method ?? 'GET') !== 'GET')
     .map(([url, init]) => [init?.method, (url instanceof Request ? url.url : url.toString()).replace(CAMPAIGN, ''), init?.body === undefined ? undefined : (JSON.parse(init.body as string) as unknown)]);
 
+/** O registro da sessão 2, como na aba Registro da página da sessão. */
 async function openRecord(isGm: boolean) {
-  render(<SessionsPanel apiUrl={API_URL} accessToken={TOKEN} campaignId={CAMPAIGN_ID} campaignName="Campanha A" isGm={isGm} />);
-  const [session] = await screen.findAllByRole('listitem');
-  fireEvent.click(within(session as HTMLElement).getByRole('button', { name: 'Registro' }));
+  render(<RecordView apiUrl={API_URL} accessToken={TOKEN} campaignId={CAMPAIGN_ID} sessionId={S2.id} sessionNumber={S2.number} isGm={isGm} />);
   return screen.findByRole('group', { name: 'Registro da sessão 2' });
 }
 
@@ -248,15 +247,6 @@ describe('fila de aprovação do mestre', () => {
     const view = await openRecord(true);
     fireEvent.click(within(await proposal(view)).getByRole('button', { name: 'Aprovar' }));
     expect((await within(view).findByRole('alert')).textContent).toBe('Não foi possível salvar a mudança. Recarregue e tente de novo.');
-  });
-
-  it('o botão abre e fecha o registro', async () => {
-    stubApi([GM_RECORD]);
-    await openRecord(true);
-    const button = screen.getByRole('button', { name: 'Registro' });
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(button);
-    expect(screen.queryByRole('group', { name: 'Registro da sessão 2' })).toBeNull();
   });
 
   it('mostra tudo só como texto', async () => {

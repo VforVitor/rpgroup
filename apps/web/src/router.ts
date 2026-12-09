@@ -10,9 +10,14 @@ import { useEffect, useState } from 'react';
 export const CAMPAIGN_TABS = ['sessoes', 'personagens', 'decisoes', 'convites'] as const;
 export type CampaignTab = (typeof CAMPAIGN_TABS)[number];
 
+/** As abas da página de uma sessão. */
+export const SESSION_TABS = ['registro', 'anotacoes'] as const;
+export type SessionTab = (typeof SESSION_TABS)[number];
+
 export type Route =
   | { page: 'campanhas' }
   | { page: 'campanha'; campaignId: string; tab: CampaignTab }
+  | { page: 'sessao'; campaignId: string; sessionId: string; tab: SessionTab }
   | { page: 'livro' }
   | { page: 'not_found' };
 
@@ -22,20 +27,27 @@ export const paths = {
   livro: '#/livro',
   campanha: (campaignId: string, tab: CampaignTab = 'sessoes') =>
     tab === 'sessoes' ? `#/campanhas/${campaignId}` : `#/campanhas/${campaignId}/${tab}`,
+  sessao: (campaignId: string, sessionId: string, tab: SessionTab = 'registro') =>
+    tab === 'registro' ? `#/campanhas/${campaignId}/sessoes/${sessionId}` : `#/campanhas/${campaignId}/sessoes/${sessionId}/${tab}`,
 } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const isTab = (value: string): value is CampaignTab => (CAMPAIGN_TABS as readonly string[]).includes(value);
+const isSessionTab = (value: string): value is SessionTab => (SESSION_TABS as readonly string[]).includes(value);
 
 /** A tela do endereço. Sem endereço, a tela inicial é a das campanhas. */
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '').replace(/\/+$/, '');
   if (path === '' || path === '/campanhas') return { page: 'campanhas' };
   if (path === '/livro') return { page: 'livro' };
-  const [, first, campaignId, tab, ...rest] = path.split('/');
-  if (first === 'campanhas' && campaignId !== undefined && UUID.test(campaignId) && rest.length === 0) {
-    if (tab === undefined) return { page: 'campanha', campaignId, tab: 'sessoes' };
-    if (isTab(tab)) return { page: 'campanha', campaignId, tab };
+  const [, first, campaignId, tab, sessionId, sessionTab, ...rest] = path.split('/');
+  if (first !== 'campanhas' || campaignId === undefined || !UUID.test(campaignId) || rest.length > 0) return { page: 'not_found' };
+  if (tab === undefined) return { page: 'campanha', campaignId, tab: 'sessoes' };
+  if (sessionId === undefined) return isTab(tab) ? { page: 'campanha', campaignId, tab } : { page: 'not_found' };
+  // A página de uma sessão fica dentro da aba Sessões: #/campanhas/<id>/sessoes/<sessão>.
+  if (tab === 'sessoes' && UUID.test(sessionId)) {
+    if (sessionTab === undefined) return { page: 'sessao', campaignId, sessionId, tab: 'registro' };
+    if (isSessionTab(sessionTab)) return { page: 'sessao', campaignId, sessionId, tab: sessionTab };
   }
   return { page: 'not_found' };
 }

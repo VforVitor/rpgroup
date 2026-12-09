@@ -27,6 +27,8 @@
   --danger-soft: #fbe9e7;
   --ok: #1e7a46;
   --ok-soft: #e5f4ea;
+  --warn: #8a5a00;
+  --warn-soft: #fdf1d6;
   --focus: #2b5bd7;
 
   --radius: 10px;
@@ -51,6 +53,8 @@
     --danger-soft: #3a1d1b;
     --ok: #7fd7a1;
     --ok-soft: #17311f;
+    --warn: #f3c76a;
+    --warn-soft: #3a2f14;
     --focus: #8ab0ff;
     --shadow: none;
   }
@@ -371,6 +375,15 @@ main ol[aria-label] > li {
   overflow-wrap: anywhere;
 }
 
+/* Uma lista dentro de um cartão (participantes, sugestões) é mais leve: sem borda nem sombra. */
+main li ul[aria-label] > li,
+main li ol[aria-label] > li {
+  padding: 4px 8px;
+  border: 0;
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
 /* Botões dentro de um cartão ficam lado a lado, com espaço para o dedo. */
 main li button {
   margin: 4px 4px 4px 0;
@@ -465,11 +478,11 @@ ul[aria-label='Suas campanhas'] > li p {
   margin-bottom: 4px;
 }
 
-.campaign > p:first-child {
+.back {
   margin: 0;
 }
 
-.campaign > p:first-child a {
+.back a {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch);
@@ -510,6 +523,55 @@ ul[aria-label='Suas campanhas'] > li p {
   padding: 0;
   border: 0;
   background: none;
+}
+
+/* Lista de sessões: cada sessão é um link para a página dela. */
+
+ul[aria-label='Sessões'] > li > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+/* Fila de aprovação: selos de status e de visibilidade. */
+
+.meta {
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.badge.proposed {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.badge.approved {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.badge.hidden {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.badge.public {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Títulos das seções da fila e do resumo. */
+.tab-content h4 {
+  margin-top: 8px;
 }
 
 /* Respeita quem pede menos movimento. */

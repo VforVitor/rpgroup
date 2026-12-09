@@ -4,6 +4,7 @@ import { fetchMe, type Me } from './api.ts';
 import { CampaignPage } from './CampaignPage.tsx';
 import { Campaigns } from './Campaigns.tsx';
 import { RuleSearch } from './RuleSearch.tsx';
+import { SessionPage } from './SessionPage.tsx';
 import { paths, useRoute } from './router.ts';
 import { CODE_LENGTH, isCompleteCode, normalizeCode, normalizeEmail, sendCodeError, verifyCodeError } from './login.ts';
 
@@ -144,8 +145,8 @@ function Home({ supabase, apiUrl, accessToken }: { supabase: SupabaseClient; api
   }, [apiUrl, accessToken]);
 
   const route = useRoute();
-  // A página de uma campanha fica dentro da aba Campanhas.
-  const section = route.page === 'campanha' ? 'campanhas' : route.page;
+  // As páginas de uma campanha e de uma sessão ficam dentro da aba Campanhas.
+  const section = route.page === 'campanha' || route.page === 'sessao' ? 'campanhas' : route.page;
   const current = (page: string) => (section === page ? 'page' : undefined);
 
   return (
@@ -164,6 +165,9 @@ function Home({ supabase, apiUrl, accessToken }: { supabase: SupabaseClient; api
         {route.page === 'campanhas' && <Campaigns apiUrl={apiUrl} accessToken={accessToken} />}
         {route.page === 'campanha' && (
           <CampaignPage apiUrl={apiUrl} accessToken={accessToken} campaignId={route.campaignId} tab={route.tab} />
+        )}
+        {route.page === 'sessao' && (
+          <SessionPage apiUrl={apiUrl} accessToken={accessToken} campaignId={route.campaignId} sessionId={route.sessionId} tab={route.tab} />
         )}
         {route.page === 'livro' && <RuleSearch apiUrl={apiUrl} accessToken={accessToken} />}
         {route.page === 'not_found' && (

@@ -45,7 +45,11 @@ describe('SessionsPanel', () => {
     const fetchFn = stubApi([[S2, S1]]);
     renderPanel(false);
     const items = await screen.findAllByRole('listitem');
-    expect(items.map((li) => li.textContent)).toEqual(['Sessão 2 · 21/11/2026 Anotações Registro', 'Sessão 1 Anotações Registro']);
+    // Cada sessão é um link para a página dela.
+    expect(items.map((li) => [within(li).getByRole('link').textContent, within(li).getByRole('link').getAttribute('href')])).toEqual([
+      ['Sessão 2 · 21/11/2026', `#/campanhas/${CAMPAIGN_ID}/sessoes/${S2.id}`],
+      ['Sessão 1', `#/campanhas/${CAMPAIGN_ID}/sessoes/${S1.id}`],
+    ]);
     expect(fetchFn).toHaveBeenCalledWith(BASE, { headers: { Authorization: `Bearer ${TOKEN}` } });
   });
 
