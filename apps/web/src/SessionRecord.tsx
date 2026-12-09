@@ -92,13 +92,13 @@ function ReviewEvent({ event, characters, run, ids }: { event: RecordEvent; char
         <button type="button" onClick={() => { setEditing(event.description); }}>Editar texto</button>{' '}
         {confirming ? (
           <>
-            <button type="button" onClick={() => { setConfirming(false); run(() => deleteEvent(apiUrl, accessToken, campaignId, event.id)); }}>
+            <button type="button" className="danger-confirm" onClick={() => { setConfirming(false); run(() => deleteEvent(apiUrl, accessToken, campaignId, event.id)); }}>
               Confirmar descarte
             </button>
             <button type="button" onClick={() => { setConfirming(false); }}>Cancelar</button>
           </>
         ) : (
-          <button type="button" onClick={() => { setConfirming(true); }}>Descartar</button>
+          <button type="button" className="danger" onClick={() => { setConfirming(true); }}>Descartar</button>
         )}
       </p>
 
@@ -222,13 +222,13 @@ function ReviewSummary({ summary, run, ids }: { summary: NonNullable<SessionReco
         <button type="button" onClick={() => { setEditing(summary.content); }}>Editar resumo</button>{' '}
         {confirming ? (
           <>
-            <button type="button" onClick={() => { setConfirming(false); run(() => deleteSummary(apiUrl, accessToken, campaignId, sessionId)); }}>
+            <button type="button" className="danger-confirm" onClick={() => { setConfirming(false); run(() => deleteSummary(apiUrl, accessToken, campaignId, sessionId)); }}>
               Confirmar descarte do resumo
             </button>
             <button type="button" onClick={() => { setConfirming(false); }}>Cancelar</button>
           </>
         ) : (
-          <button type="button" onClick={() => { setConfirming(true); }}>Descartar resumo</button>
+          <button type="button" className="danger" onClick={() => { setConfirming(true); }}>Descartar resumo</button>
         )}
       </p>
     </section>
@@ -279,7 +279,7 @@ export function RecordView({ apiUrl, accessToken, campaignId, sessionId, session
   if (!isGm) {
     return (
       <div role="group" aria-label={label}>
-        {record.summary === null && record.events.length === 0 && <p>Nada registrado ainda nesta sessão.</p>}
+        {record.summary === null && record.events.length === 0 && <p className="empty">Nada registrado ainda nesta sessão.</p>}
         {record.summary !== null && (
           <section aria-label="Resumo">
             <h4>Resumo</h4>
@@ -307,7 +307,7 @@ export function RecordView({ apiUrl, accessToken, campaignId, sessionId, session
     <div role="group" aria-label={label} aria-busy={busy}>
       <p>Nada daqui aparece para os jogadores antes de você aprovar. Um evento aprovado aparece só se estiver visível para eles.</p>
       {record.summary === null ? <p>Esta sessão ainda não tem resumo.</p> : <ReviewSummary summary={record.summary} run={run} ids={ids} />}
-      {proposed.length === 0 && approved.length === 0 && <p>Nenhum evento nesta sessão.</p>}
+      {proposed.length === 0 && approved.length === 0 && <p className="empty">Nenhum evento nesta sessão.</p>}
       {proposed.length > 0 && (
         <>
           <h4>Propostas</h4>

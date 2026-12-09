@@ -69,7 +69,7 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
 
   return (
     <div role="group" aria-label={`Sessões de ${campaignName}`}>
-      {sessions && sessions.length === 0 && <p>Nenhuma sessão registrada ainda.</p>}
+      {sessions && sessions.length === 0 && <p className="empty">Nenhuma sessão registrada ainda.</p>}
       {sessions && sessions.length > 0 && (
         <ul aria-label="Sessões">
           {sessions.map((s) => (
@@ -83,13 +83,13 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
                 (confirming === s.id ? (
                   <>
                     {' '}
-                    <button type="button" onClick={() => void remove(s.id)}>Confirmar exclusão</button>
+                    <button type="button" className="danger-confirm" onClick={() => void remove(s.id)}>Confirmar exclusão</button>
                     <button type="button" onClick={() => { setConfirming(null); }}>Cancelar</button>
                   </>
                 ) : (
                   <>
                     {' '}
-                    <button type="button" onClick={() => { setConfirming(s.id); }}>Excluir</button>
+                    <button type="button" className="danger" onClick={() => { setConfirming(s.id); }}>Excluir</button>
                   </>
                 ))}
             </li>
@@ -97,6 +97,8 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
         </ul>
       )}
       {isGm && sessions && (
+        <details className="create">
+          <summary>Nova sessão</summary>
         <form aria-label="Nova sessão" onSubmit={onSubmit}>
           <label>
             Número
@@ -108,6 +110,7 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
           </label>
           <button type="submit" disabled={busy}>Criar sessão</button>
         </form>
+        </details>
       )}
       {error && <p role="alert">{error}</p>}
     </div>

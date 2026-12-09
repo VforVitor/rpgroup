@@ -61,7 +61,7 @@ export function InvitePanel({ apiUrl, accessToken, campaignId, campaignName }: P
           {invites.map((invite) => (
             <li key={invite.id}>
               Válido até {formatDate(invite.expiresAt)}{' '}
-              <button type="button" disabled={busy} onClick={() => void revoke(invite.id)}>Revogar</button>
+              <button type="button" className="danger" disabled={busy} onClick={() => void revoke(invite.id)}>Revogar</button>
             </li>
           ))}
         </ul>
