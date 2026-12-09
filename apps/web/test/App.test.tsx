@@ -243,6 +243,14 @@ describe('com sessão', () => {
     expect(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Livro' }).getAttribute('aria-current')).toBe('page');
   });
 
+  it('na página de uma campanha, a aba Campanhas continua marcada', async () => {
+    window.location.hash = '#/campanhas/c0000000-0000-4000-8000-00000000000a/decisoes';
+    stubFetch(200, ME);
+    render(<App supabase={fakeSupabase(fakeSession()).client} apiUrl={API_URL} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Campanha não encontrada' })).toBeTruthy();
+    expect(within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', { name: 'Campanhas' }).getAttribute('aria-current')).toBe('page');
+  });
+
   it('um endereço desconhecido mostra "Página não encontrada", com o caminho de volta', async () => {
     window.location.hash = '#/nada';
     stubFetch(200, ME);

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CampaignPage } from '../src/CampaignPage.tsx';
 import { Campaigns } from '../src/Campaigns.tsx';
 
 const API_URL = 'http://api.test';
@@ -46,22 +47,26 @@ function stubApi(routes: Routes) {
 
 const calls = (fetchFn: ReturnType<typeof stubApi>, method: string) => fetchFn.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === method);
 
+/** A aba Convites da página da Campanha A. */
 async function openInvites() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Convidar jogadores' }));
-  return screen.getByRole('group', { name: 'Convites de Campanha A' });
+  render(<CampaignPage apiUrl={API_URL} accessToken={TOKEN} campaignId={GM_CAMPAIGN.id} tab="convites" />);
+  return screen.findByRole('group', { name: 'Convites de Campanha A' });
 }
 
 describe('convites do mestre (ADR-50)', () => {
-  it('só aparece nas campanhas em que o usuário é mestre', async () => {
+  it('a aba Convites só aparece para o mestre; o jogador que abre o endereço não vê o painel', async () => {
     stubApi({ campaigns: [[GM_CAMPAIGN, PLAYER_CAMPAIGN]] });
-    render(<Campaigns apiUrl={API_URL} accessToken={TOKEN} />);
-    const items = await screen.findAllByRole('listitem');
-    expect(items.map((li) => within(li).queryByRole('button', { name: 'Convidar jogadores' }) !== null)).toEqual([true, false]);
+    render(<CampaignPage apiUrl={API_URL} accessToken={TOKEN} campaignId={GM_CAMPAIGN.id} tab="sessoes" />);
+    expect(within(await screen.findByRole('navigation', { name: 'Seções da campanha' })).queryByRole('link', { name: 'Convites' })).not.toBeNull();
+    cleanup();
+    render(<CampaignPage apiUrl={API_URL} accessToken={TOKEN} campaignId={PLAYER_CAMPAIGN.id} tab="convites" />);
+    expect(within(await screen.findByRole('navigation', { name: 'Seções da campanha' })).queryByRole('link', { name: 'Convites' })).toBeNull();
+    expect(screen.getByText('Só o mestre convida jogadores.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gerar convite' })).toBeNull();
   });
 
   it('gera o convite com o JWT e mostra o código uma vez, com a validade', async () => {
     const fetchFn = stubApi({ invites: [[], [INVITE]] });
-    render(<Campaigns apiUrl={API_URL} accessToken={TOKEN} />);
     const panel = await openInvites();
     fireEvent.click(within(panel).getByRole('button', { name: 'Gerar convite' }));
 
@@ -75,7 +80,6 @@ describe('convites do mestre (ADR-50)', () => {
 
   it('revoga um convite e tira o código da tela', async () => {
     const fetchFn = stubApi({ invites: [[], [INVITE], []] });
-    render(<Campaigns apiUrl={API_URL} accessToken={TOKEN} />);
     const panel = await openInvites();
     fireEvent.click(within(panel).getByRole('button', { name: 'Gerar convite' }));
     fireEvent.click(await within(panel).findByRole('button', { name: 'Revogar' }));
@@ -89,7 +93,6 @@ describe('convites do mestre (ADR-50)', () => {
 
   it('mostra um erro genérico quando não consegue gerar', async () => {
     stubApi({ create: { status: 403, body: { error: 'forbidden' } } });
-    render(<Campaigns apiUrl={API_URL} accessToken={TOKEN} />);
     const panel = await openInvites();
     fireEvent.click(within(panel).getByRole('button', { name: 'Gerar convite' }));
     expect((await within(panel).findByRole('alert')).textContent).toBe('Não foi possível gerar o convite.');
@@ -109,8 +112,10 @@ describe('entrar com código', () => {
     await screen.findByRole('form', { name: 'Entrar com código' });
     join(`  ${CODE} `);
 
-    expect((await screen.findByText(/Você entrou na campanha/)).textContent).toBe('Você entrou na campanha “Next Gen” como jogador.');
-    expect(screen.getByRole('listitem').textContent).toBe('Next Gen · Jogador · Naruto Shinobi no Sho Personagens Sessões Decisões');
+    const status = await screen.findByText(/Você entrou na campanha/);
+    expect(status.textContent).toBe('Você entrou na campanha “Next Gen” como jogador. Abrir a campanha');
+    expect(within(status).getByRole('link', { name: 'Abrir a campanha' }).getAttribute('href')).toBe(`#/campanhas/${PLAYER_CAMPAIGN.id}`);
+    expect(screen.getByRole('listitem').textContent).toBe('Next GenJogador · Naruto Shinobi no Sho');
     expect(calls(fetchFn, 'POST')).toEqual([
       [
         `${API_URL}/campaigns/join`,

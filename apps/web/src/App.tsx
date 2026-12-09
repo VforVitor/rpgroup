@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { fetchMe, type Me } from './api.ts';
+import { CampaignPage } from './CampaignPage.tsx';
 import { Campaigns } from './Campaigns.tsx';
 import { RuleSearch } from './RuleSearch.tsx';
 import { paths, useRoute } from './router.ts';
@@ -143,7 +144,9 @@ function Home({ supabase, apiUrl, accessToken }: { supabase: SupabaseClient; api
   }, [apiUrl, accessToken]);
 
   const route = useRoute();
-  const current = (page: string) => (route.page === page ? 'page' : undefined);
+  // A página de uma campanha fica dentro da aba Campanhas.
+  const section = route.page === 'campanha' ? 'campanhas' : route.page;
+  const current = (page: string) => (section === page ? 'page' : undefined);
 
   return (
     <div className="app">
@@ -159,6 +162,9 @@ function Home({ supabase, apiUrl, accessToken }: { supabase: SupabaseClient; api
       </nav>
       <main className="page">
         {route.page === 'campanhas' && <Campaigns apiUrl={apiUrl} accessToken={accessToken} />}
+        {route.page === 'campanha' && (
+          <CampaignPage apiUrl={apiUrl} accessToken={accessToken} campaignId={route.campaignId} tab={route.tab} />
+        )}
         {route.page === 'livro' && <RuleSearch apiUrl={apiUrl} accessToken={accessToken} />}
         {route.page === 'not_found' && (
           <section aria-labelledby="nao-encontrada">

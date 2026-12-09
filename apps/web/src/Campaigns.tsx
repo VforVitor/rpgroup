@@ -1,33 +1,28 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { createCampaign, fetchCampaigns, fetchRulesets, type Campaign, type Ruleset } from './api.ts';
-import { CharactersPanel } from './Characters.tsx';
-import { InvitePanel, JoinCampaign } from './Invites.tsx';
-import { RulingsPanel } from './Rulings.tsx';
-import { SessionsPanel } from './Sessions.tsx';
+import { JoinCampaign } from './Invites.tsx';
+import { paths } from './router.ts';
 
-const ROLE_LABELS: Record<Campaign['role'], string> = { gm: 'Mestre', player: 'Jogador' };
+export const ROLE_LABELS: Record<Campaign['role'], string> = { gm: 'Mestre', player: 'Jogador' };
 
 type Load =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; campaigns: Campaign[]; rulesets: Ruleset[] };
 
-type Create = { status: 'idle' } | { status: 'saving' } | { status: 'created'; name: string } | { status: 'error' };
+type Create = { status: 'idle' } | { status: 'saving' } | { status: 'created'; id: string; name: string } | { status: 'error' };
 
 /**
- * As campanhas do usuário e a criação de uma nova, com ele como mestre (ADR-43). O livro de um
- * sistema só aparece na busca para quem participa de uma campanha dele.
+ * As campanhas do usuário, cada uma com o link para a página dela, a entrada por código de convite
+ * e a criação de uma nova, com ele como mestre (ADR-43). O livro de um sistema só aparece na busca
+ * para quem participa de uma campanha dele.
  */
 export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken: string }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [name, setName] = useState('');
   const [rulesetId, setRulesetId] = useState('');
   const [create, setCreate] = useState<Create>({ status: 'idle' });
-  const [inviting, setInviting] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<string | null>(null);
-  const [sessionsOf, setSessionsOf] = useState<string | null>(null);
-  const [rulingsOf, setRulingsOf] = useState<string | null>(null);
-  const [joined, setJoined] = useState<string | null>(null);
+  const [joined, setJoined] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -45,11 +40,11 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
   async function submit(text: string) {
     setCreate({ status: 'saving' });
     try {
-      await createCampaign(apiUrl, accessToken, { name: text, rulesetId });
+      const id = await createCampaign(apiUrl, accessToken, { name: text, rulesetId });
       const campaigns = await fetchCampaigns(apiUrl, accessToken);
       setLoad((current) => (current.status === 'ready' ? { ...current, campaigns } : current));
       setName('');
-      setCreate({ status: 'created', name: text });
+      setCreate({ status: 'created', id, name: text });
     } catch {
       setCreate({ status: 'error' });
     }
@@ -58,7 +53,8 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
   async function onJoined(campaignId: string) {
     const campaigns = await fetchCampaigns(apiUrl, accessToken);
     setLoad((current) => (current.status === 'ready' ? { ...current, campaigns } : current));
-    setJoined(campaigns.find((c) => c.id === campaignId)?.name ?? null);
+    const name = campaigns.find((c) => c.id === campaignId)?.name;
+    setJoined(name === undefined ? null : { id: campaignId, name });
   }
 
   function onSubmit(event: SubmitEvent) {
@@ -80,76 +76,22 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
         <ul aria-label="Suas campanhas">
           {load.campaigns.map((campaign) => (
             <li key={campaign.id}>
-              <strong>{campaign.name}</strong> · {ROLE_LABELS[campaign.role]} · {campaign.ruleset}{' '}
-              <button
-                type="button"
-                aria-expanded={viewing === campaign.id}
-                onClick={() => { setViewing(viewing === campaign.id ? null : campaign.id); }}
-              >
-                Personagens
-              </button>{' '}
-              <button
-                type="button"
-                aria-expanded={sessionsOf === campaign.id}
-                onClick={() => { setSessionsOf(sessionsOf === campaign.id ? null : campaign.id); }}
-              >
-                Sessões
-              </button>{' '}
-              <button
-                type="button"
-                aria-expanded={rulingsOf === campaign.id}
-                onClick={() => { setRulingsOf(rulingsOf === campaign.id ? null : campaign.id); }}
-              >
-                Decisões
-              </button>
-              {rulingsOf === campaign.id && (
-                <RulingsPanel
-                  apiUrl={apiUrl}
-                  accessToken={accessToken}
-                  campaignId={campaign.id}
-                  campaignName={campaign.name}
-                  isGm={campaign.role === 'gm'}
-                />
-              )}
-              {sessionsOf === campaign.id && (
-                <SessionsPanel
-                  apiUrl={apiUrl}
-                  accessToken={accessToken}
-                  campaignId={campaign.id}
-                  campaignName={campaign.name}
-                  isGm={campaign.role === 'gm'}
-                />
-              )}
-              {viewing === campaign.id && (
-                <CharactersPanel
-                  apiUrl={apiUrl}
-                  accessToken={accessToken}
-                  campaignId={campaign.id}
-                  campaignName={campaign.name}
-                  isGm={campaign.role === 'gm'}
-                />
-              )}
-              {campaign.role === 'gm' && (
-                <>
-                  {' '}
-                  <button
-                    type="button"
-                    aria-expanded={inviting === campaign.id}
-                    onClick={() => { setInviting(inviting === campaign.id ? null : campaign.id); }}
-                  >
-                    Convidar jogadores
-                  </button>
-                  {inviting === campaign.id && (
-                    <InvitePanel apiUrl={apiUrl} accessToken={accessToken} campaignId={campaign.id} campaignName={campaign.name} />
-                  )}
-                </>
-              )}
+              <a href={paths.campanha(campaign.id)}>
+                <strong>{campaign.name}</strong>
+              </a>
+              <p>
+                {ROLE_LABELS[campaign.role]} · {campaign.ruleset}
+              </p>
             </li>
           ))}
         </ul>
       )}
       <JoinCampaign apiUrl={apiUrl} accessToken={accessToken} onJoined={onJoined} />
-      {joined !== null && <p role="status">Você entrou na campanha “{joined}” como jogador.</p>}
+      {joined !== null && (
+        <p role="status">
+          Você entrou na campanha “{joined.name}” como jogador. <a href={paths.campanha(joined.id)}>Abrir a campanha</a>
+        </p>
+      )}
       <form aria-label="Nova campanha" onSubmit={onSubmit}>
         <label>
           Nome da campanha
@@ -165,7 +107,11 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
         </label>
         <button type="submit" disabled={create.status === 'saving' || rulesetId === ''}>Criar campanha</button>
       </form>
-      {create.status === 'created' && <p role="status">Campanha “{create.name}” criada. Você é o mestre.</p>}
+      {create.status === 'created' && (
+        <p role="status">
+          Campanha “{create.name}” criada. Você é o mestre. <a href={paths.campanha(create.id)}>Abrir a campanha</a>
+        </p>
+      )}
       {create.status === 'error' && <p role="alert">Não foi possível criar a campanha. Tente de novo.</p>}
     </section>
   );
