@@ -3,6 +3,8 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { fetchMe, type Me } from './api.ts';
 import { CampaignPage } from './CampaignPage.tsx';
 import { Campaigns } from './Campaigns.tsx';
+import { HelpPage } from './Help.tsx';
+import { Icon } from './icons.tsx';
 import { RuleSearch } from './RuleSearch.tsx';
 import { SessionPage } from './SessionPage.tsx';
 import { paths, useRoute } from './router.ts';
@@ -80,7 +82,10 @@ function LoginForm({ supabase }: { supabase: SupabaseClient }) {
 
   return (
     <main className="login">
-      <p className="brand">Assistente de RPG</p>
+      <p className="brand">
+        <span className="brand-mark" aria-hidden="true">RP</span>
+        Assistente de RPG
+      </p>
       <h1>Entrar</h1>
       <p>Sem senha: enviamos um código de 6 dígitos para o seu e-mail.</p>
       <form onSubmit={onSubmit}>
@@ -152,14 +157,30 @@ function Home({ supabase, apiUrl, accessToken }: { supabase: SupabaseClient; api
   return (
     <div className="app">
       <header className="topbar">
-        <p className="brand">Assistente de RPG</p>
+        <p className="brand">
+          <span className="brand-mark" aria-hidden="true">RP</span>
+          Assistente de RPG
+        </p>
         {failed ? <p role="alert">Não foi possível carregar o seu perfil.</p> : <p className="who">Olá, {me?.displayName ?? '…'}</p>}
-        <button type="button" className="quiet" onClick={() => void supabase.auth.signOut()}>Sair</button>
+        <button type="button" className="quiet" onClick={() => void supabase.auth.signOut()}>
+          <Icon name="logout" size={18} />
+          Sair
+        </button>
       </header>
-      {/* No celular, as abas ficam embaixo, ao alcance do polegar; em tela larga, no topo (styles.css). */}
+      {/* No celular, as abas ficam embaixo, ao alcance do polegar; em tela larga, na lateral (styles.css). */}
       <nav aria-label="Principal" className="tabs">
-        <a href={paths.campanhas} aria-current={current('campanhas')}>Campanhas</a>
-        <a href={paths.livro} aria-current={current('livro')}>Livro</a>
+        <a href={paths.campanhas} aria-current={current('campanhas')}>
+          <Icon name="campaigns" />
+          Campanhas
+        </a>
+        <a href={paths.livro} aria-current={current('livro')}>
+          <Icon name="book" />
+          Livro
+        </a>
+        <a href={paths.ajuda()} aria-current={current('ajuda')}>
+          <Icon name="help" />
+          Ajuda
+        </a>
       </nav>
       <main className="page">
         {route.page === 'campanhas' && <Campaigns apiUrl={apiUrl} accessToken={accessToken} />}
@@ -170,6 +191,7 @@ function Home({ supabase, apiUrl, accessToken }: { supabase: SupabaseClient; api
           <SessionPage apiUrl={apiUrl} accessToken={accessToken} campaignId={route.campaignId} sessionId={route.sessionId} tab={route.tab} />
         )}
         {route.page === 'livro' && <RuleSearch apiUrl={apiUrl} accessToken={accessToken} />}
+        {route.page === 'ajuda' && <HelpPage section={route.section} />}
         {route.page === 'not_found' && (
           <section aria-labelledby="nao-encontrada">
             <h1 id="nao-encontrada">Página não encontrada</h1>

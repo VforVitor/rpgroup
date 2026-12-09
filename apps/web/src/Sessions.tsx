@@ -1,5 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { createSession, deleteSession, fetchSessions, type Session } from './api.ts';
+import { EmptyState, Hint } from './Hint.tsx';
+import { Icon } from './icons.tsx';
 import { paths } from './router.ts';
 
 type Props = { apiUrl: string; accessToken: string; campaignId: string; campaignName: string; isGm: boolean };
@@ -69,15 +71,31 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
 
   return (
     <div role="group" aria-label={`Sessões de ${campaignName}`}>
-      {sessions && sessions.length === 0 && <p className="empty">Nenhuma sessão registrada ainda.</p>}
+      {isGm ? (
+        <Hint id="sessoes-mestre" help="sessoes">
+          Crie a sessão do dia: é nela que entram as anotações da mesa e o registro do que aconteceu.
+        </Hint>
+      ) : (
+        <Hint id="sessoes-jogador" help="enviar-as-suas-anotacoes-da-sessao">
+          Abra uma sessão para enviar as suas anotações e ler o que o mestre aprovou.
+        </Hint>
+      )}
+      {sessions && sessions.length === 0 && (
+        <EmptyState icon="sessions" title={isGm ? 'Crie a primeira sessão' : 'Nenhuma sessão ainda'}>
+          Nenhuma sessão registrada ainda.
+        </EmptyState>
+      )}
       {sessions && sessions.length > 0 && (
         <ul aria-label="Sessões">
           {sessions.map((s) => (
             <li key={s.id}>
               {/* A sessão abre a página dela, com o registro e as anotações. */}
               <a href={paths.sessao(campaignId, s.id)}>
-                Sessão {s.number}
-                {s.playedOn ? ` · ${formatDate(s.playedOn)}` : ''}
+                <Icon name="sessions" />
+                <span>
+                  Sessão {s.number}
+                  {s.playedOn ? ` · ${formatDate(s.playedOn)}` : ''}
+                </span>
               </a>
               {isGm &&
                 (confirming === s.id ? (
@@ -98,7 +116,10 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
       )}
       {isGm && sessions && (
         <details className="create">
-          <summary>Nova sessão</summary>
+          <summary>
+            <Icon name="plus" size={18} />
+            Nova sessão
+          </summary>
         <form aria-label="Nova sessão" onSubmit={onSubmit}>
           <label>
             Número

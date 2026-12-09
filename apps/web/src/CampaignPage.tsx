@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchCampaigns, type Campaign } from './api.ts';
 import { ROLE_LABELS } from './Campaigns.tsx';
 import { CharactersPanel } from './Characters.tsx';
+import { Avatar, Icon, type IconName } from './icons.tsx';
 import { InvitePanel } from './Invites.tsx';
 import { RulingsPanel } from './Rulings.tsx';
 import { paths, type CampaignTab } from './router.ts';
@@ -10,6 +11,7 @@ import { SessionsPanel } from './Sessions.tsx';
 type Props = { apiUrl: string; accessToken: string; campaignId: string; tab: CampaignTab };
 
 const TAB_LABELS: Record<CampaignTab, string> = { sessoes: 'Sessões', personagens: 'Personagens', decisoes: 'Decisões', convites: 'Convites' };
+const TAB_ICONS: Record<CampaignTab, IconName> = { sessoes: 'sessions', personagens: 'characters', decisoes: 'rulings', convites: 'invites' };
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; campaign: Campaign | null };
 
@@ -33,7 +35,10 @@ export function CampaignPage({ apiUrl, accessToken, campaignId, tab }: Props) {
 
   const back = (
     <p className="back">
-      <a href={paths.campanhas}>← Campanhas</a>
+      <a href={paths.campanhas} aria-label="Voltar para Campanhas">
+        <Icon name="back" size={18} />
+        Campanhas
+      </a>
     </p>
   );
 
@@ -57,15 +62,18 @@ export function CampaignPage({ apiUrl, accessToken, campaignId, tab }: Props) {
   return (
     <section aria-labelledby="campanha-titulo" className="campaign">
       {back}
-      <header>
-        <h1 id="campanha-titulo">{campaign.name}</h1>
-        <p className="muted">
-          {ROLE_LABELS[campaign.role]} · {campaign.ruleset}
-        </p>
+      <header className="banner">
+        <Avatar name={campaign.name} />
+        <div>
+          <p className="banner-kicker">{campaign.ruleset}</p>
+          <h1 id="campanha-titulo">{campaign.name}</h1>
+        </div>
+        <span className={`role role-${campaign.role}`}>{ROLE_LABELS[campaign.role]}</span>
       </header>
       <nav aria-label="Seções da campanha" className="subtabs">
         {tabs.map((t) => (
           <a key={t} href={paths.campanha(campaign.id, t)} aria-current={t === tab ? 'page' : undefined}>
+            <Icon name={TAB_ICONS[t]} size={18} />
             {TAB_LABELS[t]}
           </a>
         ))}

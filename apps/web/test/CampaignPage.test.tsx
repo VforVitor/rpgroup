@@ -41,8 +41,9 @@ describe('página da campanha', () => {
     const fetchFn = stubApi();
     renderPage(GM.id);
     expect(await screen.findByRole('heading', { level: 1, name: 'Campanha A' })).toBeTruthy();
-    expect(screen.getByText('Mestre · Naruto Shinobi no Sho')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '← Campanhas' }).getAttribute('href')).toBe('#/campanhas');
+    expect(screen.getByText('Mestre')).toBeTruthy();
+    expect(screen.getByText('Naruto Shinobi no Sho')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Voltar para Campanhas' }).getAttribute('href')).toBe('#/campanhas');
     expect(fetchFn).toHaveBeenCalledWith(`${API_URL}/campaigns`, { headers: { Authorization: `Bearer ${TOKEN}` } });
   });
 
@@ -61,7 +62,7 @@ describe('página da campanha', () => {
     stubApi();
     renderPage(PLAYER.id);
     expect((await tabs()).map((a) => a.textContent)).toEqual(['Sessões', 'Personagens', 'Decisões']);
-    expect(screen.getByText('Jogador · Naruto Shinobi no Sho')).toBeTruthy();
+    expect(screen.getByText('Jogador')).toBeTruthy();
   });
 
   it.each([
@@ -91,14 +92,14 @@ describe('página da campanha', () => {
     renderPage('c0000000-0000-4000-8000-0000000000ff');
     expect(await screen.findByRole('heading', { level: 1, name: 'Campanha não encontrada' })).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Seções da campanha' })).toBeNull();
-    expect(screen.getByRole('link', { name: '← Campanhas' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Voltar para Campanhas' })).toBeTruthy();
   });
 
   it('avisa quando não consegue carregar', async () => {
     stubApi(new Response('{}', { status: 500 }));
     renderPage(GM.id);
     expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível carregar a campanha.');
-    expect(screen.getByRole('link', { name: '← Campanhas' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Voltar para Campanhas' })).toBeTruthy();
   });
 
   it('mostra o nome da campanha só como texto', async () => {

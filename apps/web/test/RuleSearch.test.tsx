@@ -185,7 +185,8 @@ describe('RuleSearch', () => {
     await screen.findAllByText(hostile, { exact: false });
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('script')).toBeNull();
-    expect(container.querySelector('a')).toBeNull();
+    // Só os links do próprio app (a dica leva à Ajuda); nada do conteúdo vira link.
+    expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['#/ajuda/buscar-no-livro']);
     expect(container.textContent).toContain('<img src="https://evil.test/x.png"');
   });
 });

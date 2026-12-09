@@ -22,10 +22,15 @@ Se o código não chegar, olhe o spam e use "Reenviar código". A primeira entra
 
 ### Navegar
 
-Embaixo da tela (no computador, em cima) ficam duas abas:
+Embaixo da tela (no computador, na coluna da esquerda) ficam três abas:
 
 - **Campanhas:** as suas campanhas, as sessões, os personagens e as decisões do mestre.
 - **Livro:** a busca nas regras do livro.
+- **Ajuda:** este guia.
+
+Dentro de uma campanha, as abas Sessões, Personagens, Decisões e, para o mestre, Convites. Na página de uma sessão, as etapas no topo mostram o caminho: as anotações, a aprovação do mestre e o que os jogadores veem.
+
+As telas trazem **dicas** curtas, com um link para a parte deste guia que explica aquilo. Feche a dica no "×" quando não precisar mais: ela não volta neste aparelho.
 
 O botão "voltar" do celular funciona normalmente. "Sair", no topo, encerra a sessão.
 
@@ -33,7 +38,7 @@ O botão "voltar" do celular funciona normalmente. "Sair", no topo, encerra a se
 
 O mestre manda um código de convite.
 
-1. Na aba Campanhas, toque em "+ Entrar com um código de convite".
+1. Na aba Campanhas, toque em "Entrar com um código de convite".
 2. Cole o código em "Código do convite" e toque em "Entrar".
 
 O código vale por 7 dias. Se expirar, peça outro.
@@ -96,13 +101,13 @@ Na página da sessão, a aba **Registro** mostra o resumo e os eventos que o mes
 
 ### Criar a campanha e convidar
 
-1. Na aba Campanhas, toque em "+ Criar uma campanha", dê o nome, escolha o sistema e toque em "Criar campanha". Você vira o mestre.
+1. Na aba Campanhas, toque em "Criar uma campanha", dê o nome, escolha o sistema e toque em "Criar campanha". Você vira o mestre.
 2. Abra a campanha, vá na aba **Convites** e toque em "Gerar convite".
 3. **Copie o código na hora: ele aparece uma vez só.** Mande para os jogadores. Vale por 7 dias, e "Revogar" cancela um convite.
 
 ### Sessões
 
-Na aba Sessões, use "+ Nova sessão", com o número e a data em que foi jogada. "Excluir" apaga a sessão, depois de confirmar.
+Na aba Sessões, use "Nova sessão", com o número e a data em que foi jogada. "Excluir" apaga a sessão, depois de confirmar.
 
 ### Personagens e NPCs
 
@@ -135,7 +140,7 @@ Na página da sessão, aba **Registro**:
 
 ### Decisões de regra
 
-Quando a mesa decidir algo diferente do livro, registre na aba **Decisões**, em "+ Nova decisão":
+Quando a mesa decidir algo diferente do livro, registre na aba **Decisões**, em "Nova decisão":
 
 - a **Pergunta** e a **Decisão**;
 - a **Regra do livro** a que ela se refere (opcional, achada com "Buscar a regra no livro");

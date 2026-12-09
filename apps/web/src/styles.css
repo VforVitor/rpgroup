@@ -1,8 +1,8 @@
 /*
- * Folha de estilo do app. Um app, não uma página de documentação, mas sem a cara genérica de
- * interface gerada (cartões com sombra em tudo, pílulas, o azul padrão): paleta quente de papel e
- * tinta com um vermelho-escuro de destaque, fios em vez de sombras, cantos discretos. Sem serifa na
- * interface; serifa nos títulos e nos textos de leitura (regras, anotações, resumos, decisões).
+ * Folha de estilo do app. Um app de mesa, com cara própria: fundo quente, cartões brancos com leve
+ * elevação, uma faixa índigo-noite no topo da campanha e da sessão, vermelhão como cor de ação e
+ * selos coloridos com as iniciais. Ícones desenhados no próprio código (icons.tsx). Sem serifa na
+ * interface; serifa só nos textos de leitura (regras, anotações, resumos e o guia).
  * Modo claro e escuro seguem o aparelho. Celular primeiro: a mesa consulta no celular na sessão.
  *
  * Sem fontes nem recursos de fora (a CSP é `style-src 'self'` e `font-src 'self'`) e sem estilo
@@ -12,46 +12,84 @@
  * boa parte do estilo se apoia neles: o que o leitor de tela entende e o que se vê andam juntos.
  */
 
-/* Papel, tinta e medidas */
+/* Cores e medidas */
 
 :root {
   color-scheme: light dark;
 
-  --paper: #f8f5ee;
-  --paper-2: #efe9dd;
-  --ink: #221e19;
-  --ink-soft: #5e564b;
-  --rule: #d9d0bf;
-  --rule-strong: #b9ad97;
-  --accent: #8c2a1f;
-  --accent-ink: #fbf7f0;
-  --accent-wash: #f3e4dc;
-  --danger: #a3241a;
-  --ok: #33603c;
-  --warn: #8a5a12;
+  --bg: #f5f1ea;
+  --surface: #ffffff;
+  --surface-2: #f3eee6;
+  --ink: #1f1b16;
+  --ink-soft: #685f54;
+  --line: #e6dfd4;
+  --line-strong: #cbc0b0;
+
+  --accent: #b0321f;
+  --accent-hover: #93281a;
+  --accent-ink: #ffffff;
+  --accent-wash: #fbe9e4;
+  --accent-text: #9a2b1a;
+
+  --banner: #262040;
+  --banner-2: #342c55;
+  --banner-ink: #f4f1ea;
+  --banner-soft: #c3bdd8;
+
+  --info-wash: #ebeef9;
+  --info-ink: #2c3768;
+  --ok: #2b6a43;
+  --ok-wash: #e2f1e7;
+  --warn: #8a5508;
+  --warn-wash: #faedd3;
+  --danger: #b3261e;
+  --danger-wash: #fce6e3;
+
+  --shadow: 0 1px 2px rgb(31 27 22 / 6%), 0 2px 8px rgb(31 27 22 / 5%);
+  --shadow-raised: 0 2px 4px rgb(31 27 22 / 8%), 0 8px 20px rgb(31 27 22 / 8%);
 
   --serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'Times New Roman', serif;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   --gutter: 16px;
   --touch: 44px;
-  --corner: 3px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --tabbar: 64px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #17140f;
-    --paper-2: #211d17;
-    --ink: #ebe4d6;
-    --ink-soft: #ab9f8c;
-    --rule: #3a342a;
-    --rule-strong: #5a5143;
-    --accent: #e38a72;
-    --accent-ink: #1a120d;
-    --accent-wash: #33211b;
-    --danger: #f08b7d;
-    --ok: #9ccaa5;
-    --warn: #e3bd73;
+    --bg: #141210;
+    --surface: #1e1b18;
+    --surface-2: #27231f;
+    --ink: #efe9df;
+    --ink-soft: #ab9f8f;
+    --line: #34302a;
+    --line-strong: #4b453c;
+
+    --accent: #e0644c;
+    --accent-hover: #ea7a63;
+    --accent-ink: #1a0d09;
+    --accent-wash: #3a1f19;
+    --accent-text: #f1937e;
+
+    --banner: #231d3b;
+    --banner-2: #30285a;
+    --banner-ink: #f1edf9;
+    --banner-soft: #b4acd0;
+
+    --info-wash: #1f2440;
+    --info-ink: #c4cdf3;
+    --ok: #8fd0a6;
+    --ok-wash: #1b2e22;
+    --warn: #ecc07a;
+    --warn-wash: #33270f;
+    --danger: #f2948a;
+    --danger-wash: #3a1a17;
+
+    --shadow: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-raised: 0 2px 6px rgb(0 0 0 / 45%), 0 8px 24px rgb(0 0 0 / 30%);
   }
 }
 
@@ -70,18 +108,11 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--bg);
   color: var(--ink);
   font-family: var(--sans);
   font-size: 16px;
   line-height: 1.5;
-}
-
-/* Textos de leitura: o texto do livro, anotações, resumos e decisões. */
-.reading {
-  font-family: var(--serif);
-  font-size: 1.0625rem;
-  line-height: 1.6;
 }
 
 h1,
@@ -89,23 +120,27 @@ h2,
 h3,
 h4 {
   margin: 0 0 8px;
-  font-family: var(--serif);
   font-weight: 700;
   line-height: 1.2;
 }
 
 h1 {
-  font-size: 1.75rem;
-  letter-spacing: -0.01em;
+  font-size: 1.625rem;
+  letter-spacing: -0.015em;
 }
 
-/* Subtítulos de seção: pequenos, em maiúsculas, em sem serifa. */
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1.0625rem;
+}
+
 h4 {
   margin-top: 16px;
-  font-family: var(--sans);
   font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-soft);
 }
@@ -115,23 +150,16 @@ p {
 }
 
 a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
-/* Links de navegação não são sublinhados; o realce aparece ao passar o dedo ou o mouse. */
-.back a,
-.tabs a,
-.subtabs a,
-ul[aria-label='Suas campanhas'] a,
-ul[aria-label='Sessões'] a {
-  text-decoration: none;
-}
-
-.back a:hover,
-ul[aria-label='Sessões'] a:hover {
-  text-decoration: underline;
+code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  font-size: 0.9em;
 }
 
 :focus-visible {
@@ -139,7 +167,32 @@ ul[aria-label='Sessões'] a:hover {
   outline-offset: 2px;
 }
 
-/* Esqueleto: cabeçalho, abas e conteúdo */
+.icon {
+  flex: 0 0 auto;
+}
+
+/* Textos de leitura: o texto do livro, anotações, resumos, decisões e o guia. */
+.reading {
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.muted,
+.meta {
+  color: var(--ink-soft);
+}
+
+.meta {
+  font-size: 0.9375rem;
+}
+
+.loading {
+  padding: var(--gutter);
+  color: var(--ink-soft);
+}
+
+/* Esqueleto: cabeçalho, navegação e conteúdo */
 
 .app {
   min-height: 100vh;
@@ -148,16 +201,15 @@ ul[aria-label='Sessões'] a:hover {
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
-  padding: 10px var(--gutter);
-  padding-top: max(10px, env(safe-area-inset-top));
-  /* Em tela larga, o conteúdo do cabeçalho se alinha à coluna do texto (760px). */
-  padding-inline: max(var(--gutter), calc((100% - 760px) / 2 + var(--gutter)));
-  background: var(--paper);
-  border-bottom: 2px solid var(--ink);
+  min-height: 56px;
+  padding: 8px var(--gutter);
+  padding-top: max(8px, env(safe-area-inset-top));
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .topbar p {
@@ -165,9 +217,25 @@ ul[aria-label='Sessões'] a:hover {
 }
 
 .brand {
-  font-family: var(--serif);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 1.0625rem;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* A marca: um selo vermelhão com "RP". */
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.8125rem;
+  font-weight: 800;
   letter-spacing: 0.02em;
 }
 
@@ -180,130 +248,203 @@ ul[aria-label='Sessões'] a:hover {
   white-space: nowrap;
 }
 
-/* No celular, as abas ficam embaixo, ao alcance do polegar. */
+/* No celular, a navegação fica embaixo, ao alcance do polegar: ícone em cima, nome embaixo. */
 .tabs {
   position: fixed;
   inset: auto 0 0;
-  z-index: 10;
+  z-index: 20;
   display: flex;
-  background: var(--paper);
-  border-top: 1px solid var(--rule-strong);
+  background: var(--surface);
+  box-shadow: 0 -1px 0 var(--line), 0 -4px 16px rgb(31 27 22 / 6%);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
 .tabs a {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 54px;
+  gap: 2px;
+  min-height: var(--tabbar);
   color: var(--ink-soft);
+  font-size: 0.75rem;
   font-weight: 600;
   text-decoration: none;
 }
 
+.tabs a .icon {
+  width: 44px;
+  height: 28px;
+  padding: 3px 10px;
+  border-radius: 14px;
+}
+
 .tabs a[aria-current='page'] {
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 3px;
-  text-underline-offset: 8px;
+  color: var(--accent-text);
+}
+
+.tabs a[aria-current='page'] .icon {
+  background: var(--accent-wash);
 }
 
 .page {
-  max-width: 760px;
+  max-width: 880px;
   margin: 0 auto;
   padding: 20px var(--gutter);
-  padding-bottom: calc(54px + 32px + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--tabbar) + 32px + env(safe-area-inset-bottom));
 }
 
-@media (min-width: 768px) {
+/* No computador, a navegação vira uma coluna à esquerda. */
+@media (min-width: 900px) {
+  .app {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .topbar {
+    grid-column: 1 / -1;
+    padding-inline: 20px 28px;
+  }
+
   .tabs {
-    position: static;
-    justify-content: flex-start;
-    gap: 28px;
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 0 var(--gutter);
-    border-top: 0;
-    border-bottom: 1px solid var(--rule);
+    position: sticky;
+    top: 72px;
+    align-self: start;
+    flex-direction: column;
+    gap: 4px;
+    padding: 20px 12px;
+    background: transparent;
+    box-shadow: none;
   }
 
   .tabs a {
     flex: 0 0 auto;
-    min-height: 46px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--radius);
+    font-size: 0.9375rem;
+  }
+
+  .tabs a .icon {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    background: none;
+  }
+
+  .tabs a:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+
+  .tabs a[aria-current='page'] {
+    background: var(--accent-wash);
+  }
+
+  .tabs a[aria-current='page'] .icon {
+    background: none;
   }
 
   .page {
-    padding: 28px var(--gutter) 48px;
+    width: 100%;
+    margin: 0;
+    padding: 28px 32px 56px;
   }
-}
-
-.loading {
-  padding: var(--gutter);
-  color: var(--ink-soft);
-  font-style: italic;
 }
 
 /* Login */
 
 .login {
   max-width: 440px;
-  margin: 0 auto;
-  padding: 56px var(--gutter);
+  margin: 40px auto;
+  padding: 28px 24px;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
 }
 
 .login .brand {
-  margin-bottom: 32px;
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--ink);
+  margin-bottom: 24px;
 }
 
 .login form {
   margin-top: 20px;
 }
 
-/* Botões: retângulos simples. O principal é cheio; os outros, contornados. */
+@media (max-width: 480px) {
+  .login {
+    margin: 0;
+    min-height: 100vh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* Botões */
 
 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: var(--touch);
   padding: 8px 16px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--corner);
-  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 
 button:hover:not(:disabled) {
-  border-color: var(--ink);
+  border-color: var(--ink-soft);
+  background: var(--surface-2);
 }
 
+/* A ação principal de um formulário: cheia, em vermelhão. */
 button[type='submit'] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
+  box-shadow: 0 1px 2px rgb(176 50 31 / 30%);
 }
 
 button[type='submit']:hover:not(:disabled) {
-  border-color: var(--accent);
-  filter: brightness(1.1);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 button.quiet {
   min-height: 36px;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border-color: transparent;
   background: transparent;
   color: var(--ink-soft);
 }
 
 button.quiet:hover:not(:disabled) {
-  border-color: var(--rule-strong);
+  border-color: transparent;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+button.icon-button {
+  min-height: 32px;
+  width: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
 }
 
 button:disabled {
@@ -312,8 +453,9 @@ button:disabled {
 }
 
 button[aria-expanded='true'] {
-  border-color: var(--ink);
-  background: var(--paper-2);
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-text);
 }
 
 /* Ações destrutivas: o texto em vermelho; a confirmação, cheia. */
@@ -321,10 +463,15 @@ button.danger {
   color: var(--danger);
 }
 
+button.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-wash);
+}
+
 button.danger-confirm {
   background: var(--danger);
   border-color: var(--danger);
-  color: var(--accent-ink);
+  color: #fff;
 }
 
 /* Formulários: o rótulo fica em cima do campo. */
@@ -336,7 +483,7 @@ form {
 
 label {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -346,10 +493,10 @@ select,
 textarea {
   width: 100%;
   min-height: var(--touch);
-  padding: 8px 10px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--corner);
-  background: var(--paper);
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
   color: var(--ink);
   /* 16px evita o zoom automático do iOS ao tocar no campo. */
   font-family: var(--sans);
@@ -365,7 +512,14 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--ink);
+  border-color: var(--accent);
+  outline: 3px solid var(--accent-wash);
+  outline-offset: 0;
+}
+
+input[type='file'] {
+  font-size: 0.9375rem;
+  font-weight: 400;
 }
 
 label:has(> input[type='checkbox']) {
@@ -386,21 +540,20 @@ fieldset {
   display: grid;
   gap: 12px;
   margin: 0;
-  padding: 12px 0 0;
-  border: 0;
-  border-top: 1px solid var(--rule);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
 legend {
-  padding: 0 8px 0 0;
+  padding: 0 6px;
   font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-soft);
 }
 
-/* Em tela larga, os botões dos formulários não ocupam a linha toda. */
 @media (min-width: 768px) {
   form > button,
   form button[type='submit'] {
@@ -409,24 +562,31 @@ legend {
   }
 }
 
-/* Listas de dados: linhas separadas por fios, como o índice de um livro. */
+/* Listas de dados: um cartão com as linhas separadas por fios. */
 
 main ul[aria-label],
 main ol[aria-label] {
   margin: 8px 0 16px;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--rule);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
 }
 
 main ul[aria-label] > li,
 main ol[aria-label] > li {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--rule);
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 
-/* Listas numeradas (eventos) mostram o número na margem. */
+main ul[aria-label] > li:last-child,
+main ol[aria-label] > li:last-child {
+  border-bottom: 0;
+}
+
+/* Listas numeradas (eventos) mostram o número num círculo. */
 main ol[aria-label] {
   counter-reset: item;
 }
@@ -434,25 +594,35 @@ main ol[aria-label] {
 main ol[aria-label] > li {
   counter-increment: item;
   position: relative;
-  padding-left: 2em;
+  padding-left: 52px;
 }
 
 main ol[aria-label] > li::before {
-  content: counter(item) '.';
+  content: counter(item);
   position: absolute;
-  left: 0;
+  top: 14px;
+  left: 16px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-2);
   color: var(--ink-soft);
-  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-/* Uma lista dentro de uma linha (participantes, sugestões) fica recuada e mais discreta. */
+/* Uma lista dentro de uma linha (participantes, sugestões) fica recuada e sem cartão. */
 main li ul[aria-label],
 main li ol[aria-label] {
   margin: 8px 0 4px;
   padding-left: 12px;
-  border-top: 0;
-  border-left: 2px solid var(--rule);
+  background: none;
+  border-left: 2px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 main li ul[aria-label] > li,
@@ -461,24 +631,577 @@ main li ol[aria-label] > li {
   border-bottom: 0;
 }
 
-/* Botões numa linha ficam lado a lado, com espaço para o dedo. */
+main li ol[aria-label] > li {
+  padding-left: 0;
+}
+
+main li ol[aria-label] > li::before {
+  content: none;
+}
+
 main li button {
   margin: 4px 6px 4px 0;
 }
 
-/* Painéis que abrem dentro de uma lista: recuados, com um fio na margem. */
+/* Painéis que abrem dentro de uma linha (mudar ficha, histórico): um fundo mais escuro. */
 
 [role='group'] {
   display: grid;
   gap: 12px;
   margin: 12px 0;
-  padding: 4px 0 4px 14px;
-  border-left: 2px solid var(--rule-strong);
+  padding: 14px;
+  background: var(--surface-2);
+  border-radius: var(--radius);
 }
 
 main > section {
   display: grid;
   gap: 18px;
+}
+
+/* Cartões: campanhas e personagens */
+
+main ul.cards {
+  background: none;
+  box-shadow: none;
+  display: grid;
+  gap: 12px;
+}
+
+main ul.cards > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+main ul.cards > li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+main ul.cards > li > .icon {
+  align-self: center;
+  color: var(--ink-soft);
+}
+
+main ul.cards p {
+  margin: 2px 0 0;
+}
+
+/* Campanhas: o cartão inteiro é o link, e sobe um pouco ao passar o mouse. */
+ul[aria-label='Suas campanhas'] > li {
+  align-items: center;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+
+ul[aria-label='Suas campanhas'] > li:hover {
+  box-shadow: var(--shadow-raised);
+  transform: translateY(-1px);
+}
+
+ul[aria-label='Suas campanhas'] a {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  text-decoration: none;
+}
+
+ul[aria-label='Suas campanhas'] a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+}
+
+ul[aria-label='Suas campanhas'] p {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+@media (min-width: 900px) {
+  ul[aria-label='Suas campanhas'] {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
+
+/* Personagens: selo, nome com o tipo, técnicas e as ações embaixo. */
+ul[aria-label='Personagens'] > li {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.card-title {
+  font-size: 1.0625rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+main li .actions button {
+  margin: 0;
+}
+
+/* Selos com as iniciais (desenhadas pelo CSS, fora do texto) */
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.avatar::before {
+  content: attr(data-initials);
+}
+
+.tone-0 { background: #fbe1d9; color: #8a2a17; }
+.tone-1 { background: #e1e4f7; color: #2f377a; }
+.tone-2 { background: #dcefe4; color: #1f5a37; }
+.tone-3 { background: #f7e9c9; color: #73490a; }
+.tone-4 { background: #efdcf0; color: #6c2a70; }
+.tone-5 { background: #d9eef1; color: #1d5660; }
+
+@media (prefers-color-scheme: dark) {
+  .tone-0 { background: #4a2218; color: #f7c3b4; }
+  .tone-1 { background: #262b55; color: #c8cdf6; }
+  .tone-2 { background: #1d3a2a; color: #b6e2c6; }
+  .tone-3 { background: #42310f; color: #f1d398; }
+  .tone-4 { background: #3d2140; color: #ebc3ee; }
+  .tone-5 { background: #173b41; color: #b2e1e8; }
+}
+
+/* Etiquetas: papel, tipo de personagem e status */
+
+.role,
+.kind,
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: 1px;
+}
+
+.role-gm {
+  background: var(--accent-wash);
+  color: var(--accent-text);
+}
+
+.role-player,
+.kind {
+  background: var(--info-wash);
+  color: var(--info-ink);
+}
+
+.kind-npc {
+  background: var(--surface-2);
+  color: var(--ink-soft);
+}
+
+.badge.proposed {
+  background: var(--warn-wash);
+  color: var(--warn);
+}
+
+.badge.approved {
+  background: var(--ok-wash);
+  color: var(--ok);
+}
+
+.badge.hidden {
+  background: var(--surface-2);
+  color: var(--ink-soft);
+}
+
+.badge.public {
+  background: var(--info-wash);
+  color: var(--info-ink);
+}
+
+/* Faixa do topo da campanha e da sessão */
+
+.campaign > header.banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--banner);
+  color: var(--banner-ink);
+  box-shadow: var(--shadow-raised);
+}
+
+.banner > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.banner h1 {
+  margin: 0;
+  color: var(--banner-ink);
+  overflow-wrap: anywhere;
+}
+
+.banner .banner-kicker {
+  margin: 0;
+  color: var(--banner-soft);
+  font-size: 0.875rem;
+}
+
+.banner .avatar {
+  width: 52px;
+  height: 52px;
+  font-size: 1.0625rem;
+}
+
+.banner-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 12%);
+}
+
+.banner .role {
+  background: rgb(255 255 255 / 14%);
+  color: var(--banner-ink);
+}
+
+.back {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--touch);
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back a:hover {
+  color: var(--ink);
+}
+
+/* Abas da campanha e da sessão: botões com ícone, a atual em vermelhão. Rolam se não couberem. */
+.subtabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: none;
+}
+
+.subtabs a {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.subtabs a:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.subtabs a[aria-current='page'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* O painel da aba é o conteúdo da página: sem o fundo dos painéis que abrem numa linha. */
+.tab-content > [role='group'] {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+/* Lista de sessões: cada sessão é uma linha com ícone que leva à página dela. */
+ul[aria-label='Sessões'] > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+ul[aria-label='Sessões'] > li > a {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--touch);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+ul[aria-label='Sessões'] > li > a .icon {
+  padding: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--info-wash);
+  color: var(--info-ink);
+}
+
+ul[aria-label='Sessões'] > li > a:hover {
+  color: var(--accent-text);
+}
+
+ul[aria-label='Sessões'] > li button {
+  margin: 0;
+}
+
+/* Etapas da sessão: anotar, aprovar, ler. A etapa da aba aberta fica cheia. */
+
+main ol.steps[aria-label] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  background: none;
+  box-shadow: none;
+}
+
+main ol.steps[aria-label] > li {
+  padding: 0;
+  border: 0;
+  overflow-wrap: normal;
+}
+
+main ol.steps[aria-label] > li::before {
+  content: none;
+}
+
+.steps li > a,
+.steps li > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.steps li > a:hover {
+  border-color: var(--line-strong);
+}
+
+.steps strong {
+  display: block;
+}
+
+.step-detail {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.step-number {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.steps li.current > div {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.steps li.current .step-number {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* No celular, o número vai em cima do nome, e o detalhe sai: cabe sem partir palavras. */
+@media (max-width: 480px) {
+  .steps li > a,
+  .steps li > div {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+  }
+
+  .step-detail {
+    display: none;
+  }
+}
+
+/* Dicas, avisos fixos e estados vazios */
+
+.hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 8px 12px 14px;
+  border-radius: var(--radius);
+  background: var(--info-wash);
+  color: var(--info-ink);
+  font-size: 0.9375rem;
+}
+
+.hint > .icon {
+  margin-top: 1px;
+}
+
+.hint p {
+  flex: 1;
+  margin: 0;
+}
+
+.hint a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.note {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--warn-wash);
+  color: var(--warn);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 28px 20px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: var(--accent-wash);
+  color: var(--accent-text);
+}
+
+.empty-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.empty {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+/* Mensagens */
+
+[role='alert'],
+[role='status'] {
+  margin: 4px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-size: 0.9375rem;
+}
+
+[role='alert'] {
+  background: var(--danger-wash);
+  color: var(--danger);
+}
+
+[role='status'] {
+  background: var(--ok-wash);
+  color: var(--ok);
+}
+
+.topbar [role='alert'] {
+  margin-left: auto;
+  padding: 4px 10px;
+}
+
+/* Formulários de criação recolhidos: um botão com "+" que abre o formulário num cartão. */
+
+details.create {
+  margin: 4px 0;
+}
+
+details.create > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  padding: 8px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+details.create > summary:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+details.create[open] > summary {
+  margin-bottom: 10px;
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-text);
+}
+
+details.create > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.create > form {
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 /* Entradas do livro (recolhíveis) */
@@ -490,7 +1213,6 @@ details > summary {
 }
 
 details > summary strong {
-  font-family: var(--serif);
   font-size: 1.0625rem;
 }
 
@@ -510,231 +1232,7 @@ dd {
   margin: 0;
 }
 
-/* Mensagens: uma linha com fio na margem, sem caixa colorida. */
-
-[role='alert'],
-[role='status'] {
-  margin: 4px 0;
-  padding: 6px 0 6px 12px;
-  border-left: 3px solid;
-  font-size: 0.9375rem;
-}
-
-[role='alert'] {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-[role='status'] {
-  border-color: var(--ok);
-  color: var(--ok);
-}
-
-.topbar [role='alert'] {
-  margin-left: auto;
-  padding: 2px 0 2px 8px;
-}
-
-/* Texto secundário e estados vazios */
-
-.muted {
-  color: var(--ink-soft);
-}
-
-.empty {
-  margin: 8px 0;
-  color: var(--ink-soft);
-  font-style: italic;
-}
-
-/* Formulários de criação recolhidos: um link de texto que abre o formulário. */
-
-details.create {
-  margin: 4px 0;
-}
-
-details.create > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  padding: 8px 16px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--corner);
-  color: var(--ink);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  list-style: none;
-}
-
-details.create > summary:hover {
-  border-color: var(--ink);
-}
-
-details.create[open] > summary {
-  margin-bottom: 8px;
-  background: var(--paper-2);
-}
-
-details.create > summary::-webkit-details-marker {
-  display: none;
-}
-
-/* O triângulo diz que o formulário abre ali mesmo, sem trocar de tela. */
-details.create > summary::after {
-  content: ' ▾';
-  white-space: pre;
-}
-
-details.create[open] > summary::after {
-  content: ' ▴';
-}
-
-details.create > form {
-  padding: 4px 0 8px 14px;
-  border-left: 2px solid var(--rule);
-}
-
-/* Lista de campanhas: o nome é o link, e a linha inteira responde ao toque. */
-
-ul[aria-label='Suas campanhas'] > li {
-  position: relative;
-  padding: 12px 32px 12px 8px;
-}
-
-ul[aria-label='Suas campanhas'] > li:hover {
-  background: var(--paper-2);
-}
-
-/* A seta diz que a linha leva a outra tela. */
-ul[aria-label='Suas campanhas'] > li::after {
-  content: '›';
-  position: absolute;
-  top: 50%;
-  right: 10px;
-  transform: translateY(-50%);
-  color: var(--ink-soft);
-  font-size: 1.5rem;
-  line-height: 1;
-}
-
-ul[aria-label='Suas campanhas'] > li a {
-  color: var(--ink);
-  font-size: 1.0625rem;
-  font-weight: 700;
-}
-
-/* O link cobre a linha toda, para o toque no celular. */
-ul[aria-label='Suas campanhas'] > li a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-ul[aria-label='Suas campanhas'] > li p {
-  margin: 2px 0 0;
-  color: var(--ink-soft);
-  font-size: 0.9375rem;
-}
-
-/* Páginas de campanha e de sessão */
-
-.campaign header {
-  padding-bottom: 4px;
-}
-
-.campaign header h1 {
-  margin-bottom: 2px;
-}
-
-.campaign header p {
-  font-size: 0.9375rem;
-}
-
-.back {
-  margin: 0;
-  font-size: 0.9375rem;
-}
-
-.back a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-}
-
-/* Abas da campanha e da sessão: texto, com a atual sublinhada. Rolam se não couberem. */
-.subtabs {
-  display: flex;
-  gap: 20px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--rule);
-  scrollbar-width: none;
-}
-
-.subtabs a {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  color: var(--ink-soft);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.subtabs a[aria-current='page'] {
-  color: var(--ink);
-  box-shadow: inset 0 -3px 0 var(--accent);
-}
-
-/* O painel da aba é o conteúdo da página: sem o recuo dos painéis que abrem numa lista. */
-.tab-content > [role='group'] {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-/* Lista de sessões: cada sessão é um link. */
-ul[aria-label='Sessões'] > li > a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  margin-right: 8px;
-  font-weight: 700;
-}
-
-/* Fila de aprovação: o estado em versalete, como uma anotação na margem. */
-
-.meta {
-  color: var(--ink-soft);
-  font-size: 0.9375rem;
-}
-
-.badge {
-  display: inline-block;
-  padding: 1px 6px;
-  border: 1px solid currentColor;
-  border-radius: var(--corner);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.badge.proposed {
-  color: var(--warn);
-}
-
-.badge.approved {
-  color: var(--ok);
-}
-
-.badge.hidden {
-  color: var(--ink-soft);
-}
-
-.badge.public {
-  color: var(--accent);
-}
-
-/* Na busca do livro, a decisão do mestre é uma nota de margem antes do texto do livro (ADR-35). */
+/* Na busca do livro, a decisão do mestre vem num quadro antes do texto do livro (ADR-35). */
 
 section[aria-label='Decisões do mestre'] {
   display: grid;
@@ -743,8 +1241,8 @@ section[aria-label='Decisões do mestre'] {
 }
 
 section[aria-label='Decisões do mestre'] > div {
-  padding: 8px 12px;
-  border-left: 3px solid var(--accent);
+  padding: 10px 14px;
+  border-radius: var(--radius);
   background: var(--accent-wash);
 }
 
@@ -753,7 +1251,95 @@ section[aria-label='Decisões do mestre'] p {
 }
 
 section[aria-label='Decisões do mestre'] strong {
-  color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Ajuda: o índice em cartões e o guia em texto de leitura */
+
+.help-index {
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 700px) {
+  .help-index {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+}
+
+.help-index > div {
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.help-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.help-index ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+
+.help-index li {
+  padding: 3px 0;
+}
+
+.guide {
+  max-width: 68ch;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.guide h2,
+.guide h3 {
+  margin-top: 28px;
+  font-family: var(--sans);
+  scroll-margin-top: 80px;
+}
+
+.guide h2 {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.guide h2:first-child,
+.guide > p:first-child + h2 {
+  margin-top: 0;
+}
+
+.guide blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--info-wash);
+  color: var(--info-ink);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+
+.guide ul,
+.guide ol {
+  padding-left: 1.4em;
+}
+
+.guide li {
+  margin: 4px 0;
+}
+
+.guide :focus {
+  outline: none;
 }
 
 /* Respeita quem pede menos movimento. */

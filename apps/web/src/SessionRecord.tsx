@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { EmptyState, Hint } from './Hint.tsx';
 import {
   addParticipant,
   deleteEvent,
@@ -279,7 +280,11 @@ export function RecordView({ apiUrl, accessToken, campaignId, sessionId, session
   if (!isGm) {
     return (
       <div role="group" aria-label={label}>
-        {record.summary === null && record.events.length === 0 && <p className="empty">Nada registrado ainda nesta sessão.</p>}
+        {record.summary === null && record.events.length === 0 && (
+          <EmptyState icon="record" title="O mestre ainda não aprovou nada">
+            Nada registrado ainda nesta sessão.
+          </EmptyState>
+        )}
         {record.summary !== null && (
           <section aria-label="Resumo">
             <h4>Resumo</h4>
@@ -305,9 +310,16 @@ export function RecordView({ apiUrl, accessToken, campaignId, sessionId, session
   const approved = record.events.filter((e) => e.status === 'approved');
   return (
     <div role="group" aria-label={label} aria-busy={busy}>
-      <p>Nada daqui aparece para os jogadores antes de você aprovar. Um evento aprovado aparece só se estiver visível para eles.</p>
+      <p className="note">Nada daqui aparece para os jogadores antes de você aprovar. Um evento aprovado aparece só se estiver visível para eles.</p>
+      <Hint id="registro-mestre" help="revisar-e-aprovar-fila-de-aprovacao">
+        Marque “Visível para os jogadores” antes de aprovar o que eles podem saber. Um segredo pode ficar aprovado e oculto.
+      </Hint>
       {record.summary === null ? <p>Esta sessão ainda não tem resumo.</p> : <ReviewSummary summary={record.summary} run={run} ids={ids} />}
-      {proposed.length === 0 && approved.length === 0 && <p className="empty">Nenhum evento nesta sessão.</p>}
+      {proposed.length === 0 && approved.length === 0 && (
+        <EmptyState icon="notes" title="Extraia os eventos das anotações">
+          Nenhum evento nesta sessão.
+        </EmptyState>
+      )}
       {proposed.length > 0 && (
         <>
           <h4>Propostas</h4>

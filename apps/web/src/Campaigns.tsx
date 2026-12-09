@@ -1,5 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { createCampaign, fetchCampaigns, fetchRulesets, type Campaign, type Ruleset } from './api.ts';
+import { EmptyState, Hint } from './Hint.tsx';
+import { Avatar, Icon } from './icons.tsx';
 import { JoinCampaign } from './Invites.tsx';
 import { paths } from './router.ts';
 
@@ -71,23 +73,37 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
     <section aria-labelledby="campanhas-titulo">
       <h1 id="campanhas-titulo">Campanhas</h1>
       {load.campaigns.length === 0 ? (
-        <p className="empty">Você ainda não participa de nenhuma campanha. Entre com o código que o mestre mandou, ou crie uma para consultar o livro do sistema dela.</p>
+        <EmptyState icon="campaigns" title="Comece pela sua primeira campanha">
+          Você ainda não participa de nenhuma campanha. Entre com o código que o mestre mandou, ou crie uma para consultar o livro do sistema dela.
+        </EmptyState>
       ) : (
-        <ul aria-label="Suas campanhas">
-          {load.campaigns.map((campaign) => (
-            <li key={campaign.id}>
-              <a href={paths.campanha(campaign.id)}>
-                <strong>{campaign.name}</strong>
-              </a>
-              <p>
-                {ROLE_LABELS[campaign.role]} · {campaign.ruleset}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <>
+          <Hint id="campanhas" help="entrar-numa-campanha">
+            Cada campanha tem as sessões, os personagens e as decisões do mestre. O seu papel (mestre ou jogador) vale só nela.
+          </Hint>
+          <ul aria-label="Suas campanhas" className="cards">
+            {load.campaigns.map((campaign) => (
+              <li key={campaign.id}>
+                <Avatar name={campaign.name} />
+                <div>
+                  <a href={paths.campanha(campaign.id)}>
+                    <strong>{campaign.name}</strong>
+                  </a>
+                  <p>
+                    <span className={`role role-${campaign.role}`}>{ROLE_LABELS[campaign.role]}</span> · {campaign.ruleset}
+                  </p>
+                </div>
+                <Icon name="next" />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <details className="create" open={load.campaigns.length === 0 ? true : undefined}>
-        <summary>Entrar com um código de convite</summary>
+        <summary>
+          <Icon name="invites" size={18} />
+          Entrar com um código de convite
+        </summary>
       <JoinCampaign apiUrl={apiUrl} accessToken={accessToken} onJoined={onJoined} />
       </details>
       {joined !== null && (
@@ -96,7 +112,10 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
         </p>
       )}
       <details className="create" open={load.campaigns.length === 0 ? true : undefined}>
-        <summary>Criar uma campanha</summary>
+        <summary>
+          <Icon name="plus" size={18} />
+          Criar uma campanha
+        </summary>
       <form aria-label="Nova campanha" onSubmit={onSubmit}>
         <label>
           Nome da campanha
