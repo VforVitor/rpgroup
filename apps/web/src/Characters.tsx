@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent, type SubmitEvent } from 'react';
 import { deleteCharacter, fetchCharacters, saveCharacter, validateSheet, type Character, type SaveFailure, type SheetValidation } from './api.ts';
 import { ChangeForm, HistoryView, techniqueLabel } from './CharacterChanges.tsx';
 import { parseSheet, ReportView } from './SheetReport.tsx';
+import { GrantedPointsFields, XlsxImport } from './systems/naruto-sns-sheet-tools.tsx';
 import { TechniquePicker, toNewTechniques, type PickedTechnique } from './TechniquePicker.tsx';
 
 type Props = { apiUrl: string; accessToken: string; campaignId: string; campaignName: string; isGm: boolean };
@@ -68,8 +69,9 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
     if (file) onSheetText(await file.text());
   }
 
-  async function validate() {
-    const sheet = parseSheet(sheetText);
+  /** Valida a ficha; depois de importar, valida o texto novo antes de o estado atualizar. */
+  async function validate(text = sheetText) {
+    const sheet = parseSheet(text);
     if (sheet === null || sheet === undefined) {
       setValidation('invalid_json');
       return;
@@ -216,6 +218,13 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
             )}
           </>
         )}
+        <XlsxImport
+          sheetText={sheetText}
+          onImported={(text) => {
+            onSheetText(text);
+            void validate(text);
+          }}
+        />
         <label>
           Ficha (JSON)
           <textarea rows={8} spellCheck={false} value={sheetText} onChange={(e) => { onSheetText(e.target.value); }} />
@@ -224,6 +233,7 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
           Carregar ficha de um arquivo
           <input type="file" accept=".json,application/json" onChange={(e) => void onFile(e)} />
         </label>
+        <GrantedPointsFields sheetText={sheetText} onSheetText={onSheetText} />
         <button type="button" onClick={() => void validate()}>Validar ficha</button>
         {validation === 'invalid_json' && <p role="alert">A ficha não é um JSON válido.</p>}
         {validation === 'failed' && <p role="alert">Não foi possível validar agora. Tente de novo.</p>}

@@ -56,12 +56,15 @@ Abra a campanha na aba Campanhas. A página da campanha tem as abas **Sessões**
 
 ### Salvar o seu personagem
 
-Na aba Personagens, toque em "+ Salvar um personagem".
+Na aba Personagens, toque em "Salvar um personagem".
 
 1. **Nome do personagem.**
-2. **Ficha (JSON):** a ficha do personagem em formato de texto estruturado. Toque em "Validar ficha" para ver os valores calculados (vitalidade, chakra, perícias) e se alguma regra de criação foi quebrada. Uma ficha com regra quebrada não é salva.
-   - Se você ainda não tem a ficha nesse formato, salve o personagem só com o nome e as técnicas. A ficha entra depois, em "Mudar ficha".
-   - Peça ajuda a quem cuida do app para converter a ficha da planilha.
+2. **Ficha:** o jeito mais fácil é **"Importar ficha do Excel (.xlsx)"**. Escolha a planilha de ficha da mesa, e o app preenche a ficha e a valida na hora. A planilha é lida no seu aparelho e não é enviada a lugar nenhum; só a ficha convertida vai junto quando você salva.
+   - Leia os **avisos da importação**. Poderes e técnicas não vêm da planilha (escolha as técnicas no passo 3), e aptidões que o app não reconhece também aparecem ali.
+   - Só funciona com o modelo de ficha da mesa. Outra planilha é recusada com uma mensagem.
+   - Em **"Pontos concedidos pelo mestre"**, informe os pontos de atributo, de perícia e de poder que o mestre deu além da Tabela de Evolução, e o motivo (por exemplo: "sessões 1 a 3"). Sem eles, a validação acusa pontos demais.
+   - Toque em "Validar ficha" para ver os valores calculados (vitalidade, chakra, perícias) e se alguma regra de criação foi quebrada. Uma ficha com regra quebrada não é salva.
+   - Quem preferir pode editar a ficha direto no campo **"Ficha (JSON)"**, ou salvar o personagem só com o nome e as técnicas e mandar a ficha depois, em "Mudar ficha".
 3. **Técnicas:** em "Buscar técnica no livro", ache o poder (por exemplo, Canhão) e toque em "Adicionar". Dê o "Nome personalizado" que o seu personagem usa (por exemplo, Kaminari Dama) e o "Nível do poder".
 4. Toque em "Salvar personagem".
 
@@ -70,7 +73,7 @@ Na aba Personagens, toque em "+ Salvar um personagem".
 Os pontos que o mestre dá no fim da sessão, uma técnica nova e a subida de nível são aplicados por você mesmo, sem esperar o mestre.
 
 1. No seu personagem, toque em "Mudar ficha".
-2. Edite a ficha, tire ou acrescente técnicas, escolha a **Sessão** e escreva o **Motivo** (por exemplo: "pontos da sessão 3: 2 de atributo e 1 de poder").
+2. Importe a planilha atualizada (os pontos concedidos que já estavam na ficha são mantidos) ou edite a ficha, ajuste os pontos concedidos, tire ou acrescente técnicas, escolha a **Sessão** e escreva o **Motivo** (por exemplo: "pontos da sessão 3: 2 de atributo e 1 de poder").
 3. Toque em "Salvar mudança".
 
 O app confere as regras. Toda mudança fica no "Histórico" do personagem, que o mestre também vê.

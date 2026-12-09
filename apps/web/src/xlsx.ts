@@ -4,8 +4,11 @@
  * partes pedidas (DecompressionStream, do próprio navegador) e lê o texto de cada célula.
  *
  * O arquivo nunca sai do aparelho: só a ficha convertida vai para a API. O leitor não executa
- * nada da planilha (fórmulas, macros): lê o valor guardado em cada célula, como texto.
+ * nada da planilha (fórmulas, macros): lê o valor guardado em cada célula, como texto. O XML é lido
+ * pelo nosso próprio leitor (xml.ts), nunca pelo DOMParser do navegador.
  */
+
+import { attribute, attributeNS, elementsByName, parseXml as parseXmlText, textContent, XmlError, type XmlElement } from './xml.ts';
 
 /** As células de uma aba: referência ("D14") → valor como texto. */
 export type Cells = ReadonlyMap<string, string>;
@@ -94,15 +97,18 @@ async function readPart(bytes: Uint8Array<ArrayBuffer>, entry: Entry): Promise<s
   return new TextDecoder().decode(raw);
 }
 
-function parseXml(text: string): Document {
-  const doc = new DOMParser().parseFromString(text, 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length > 0) throw new XlsxError('A planilha está corrompida.');
-  return doc;
+function parseXml(text: string): XmlElement {
+  try {
+    return parseXmlText(text);
+  } catch (e) {
+    if (e instanceof XmlError) throw new XlsxError('A planilha está corrompida.');
+    throw e;
+  }
 }
 
 /** Todos os textos de um elemento (<t>), na ordem: células com formatação misturada têm vários. */
-function textOf(element: Element): string {
-  return Array.from(element.getElementsByTagName('t'), (t) => t.textContent).join('');
+function textOf(element: XmlElement): string {
+  return elementsByName(element, 't').map(textContent).join('');
 }
 
 const RELATIONSHIPS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -122,21 +128,21 @@ export async function readXlsx(data: ArrayBuffer): Promise<Workbook> {
 
   // Aba → arquivo: o workbook dá o id de cada aba, e as relações dão o arquivo de cada id.
   const targets = new Map<string, string>();
-  for (const rel of Array.from(parseXml(relsXml).getElementsByTagName('Relationship'))) {
-    const target = rel.getAttribute('Target') ?? '';
+  for (const rel of elementsByName(parseXml(relsXml), 'Relationship')) {
+    const target = attribute(rel, 'Target') ?? '';
     // O destino pode vir absoluto ("/xl/worksheets/sheet1.xml") ou relativo a xl/.
-    targets.set(rel.getAttribute('Id') ?? '', target.startsWith('/') ? target.slice(1) : `xl/${target}`);
+    targets.set(attribute(rel, 'Id') ?? '', target.startsWith('/') ? target.slice(1) : `xl/${target}`);
   }
   const sheets = new Map<string, string>();
-  for (const sheet of Array.from(parseXml(workbookXml).getElementsByTagName('sheet'))) {
-    const id = sheet.getAttributeNS(RELATIONSHIPS, 'id') ?? sheet.getAttribute('r:id') ?? '';
+  for (const sheet of elementsByName(parseXml(workbookXml), 'sheet')) {
+    const id = attributeNS(sheet, RELATIONSHIPS, 'id') ?? '';
     const path = targets.get(id);
-    if (path !== undefined) sheets.set(sheet.getAttribute('name') ?? '', path);
+    if (path !== undefined) sheets.set(attribute(sheet, 'name') ?? '', path);
   }
 
   // Textos repetidos ficam numa tabela à parte; algumas planilhas não têm, e guardam o texto na célula.
   const sharedXml = await part('xl/sharedStrings.xml');
-  const shared = sharedXml === null ? [] : Array.from(parseXml(sharedXml).getElementsByTagName('si'), textOf);
+  const shared = sharedXml === null ? [] : elementsByName(parseXml(sharedXml), 'si').map(textOf);
 
   return {
     sheetNames: [...sheets.keys()],
@@ -146,11 +152,12 @@ export async function readXlsx(data: ArrayBuffer): Promise<Workbook> {
       const xml = await part(path);
       if (xml === null) throw new XlsxError('A planilha está corrompida.');
       const cells = new Map<string, string>();
-      for (const cell of Array.from(parseXml(xml).getElementsByTagName('c'))) {
-        const ref = cell.getAttribute('r');
+      for (const cell of elementsByName(parseXml(xml), 'c')) {
+        const ref = attribute(cell, 'r');
         if (ref === null) continue;
-        const type = cell.getAttribute('t');
-        const value = cell.getElementsByTagName('v')[0]?.textContent ?? null;
+        const type = attribute(cell, 't');
+        const v = elementsByName(cell, 'v')[0];
+        const value = v === undefined ? null : textContent(v);
         let text: string | null;
         if (type === 's') text = value === null ? null : (shared[Number(value)] ?? null);
         else if (type === 'inlineStr') text = textOf(cell);
