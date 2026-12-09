@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CharactersPanel } from '../src/Characters.tsx';
+import { template } from './naruto-sns-xlsx-template.ts';
+import { buildXlsx } from './xlsx-fixture.ts';
 
 const API_URL = 'http://api.test';
 const TOKEN = 'token-da-carla';
@@ -184,6 +186,22 @@ describe('validar a ficha', () => {
     await vi.waitFor(() => {
       expect(within(form()).getByLabelText<HTMLTextAreaElement>('Ficha (JSON)').value).toBe(JSON.stringify(SHEET));
     });
+  });
+
+  it('importa a planilha do Excel, valida na hora e leva os pontos concedidos para a ficha', async () => {
+    const fetchFn = stubApi();
+    renderPanel();
+    await screen.findAllByRole('listitem');
+    const xlsx = new File([buildXlsx(template())], 'hikaru.xlsx');
+    fireEvent.change(within(form()).getByLabelText('Importar ficha do Excel (.xlsx)'), { target: { files: [xlsx] } });
+    await screen.findByRole('group', { name: 'Relatório da ficha' });
+    const imported = JSON.parse(within(form()).getByLabelText<HTMLTextAreaElement>('Ficha (JSON)').value) as Record<string, unknown>;
+    expect(imported).toMatchObject({ campaignLevel: 5 });
+    expect(posted(fetchFn, `${BASE}/validate`)).toEqual([imported]);
+
+    fireEvent.change(within(form()).getByLabelText('De perícia'), { target: { value: '2' } });
+    expect(JSON.parse(within(form()).getByLabelText<HTMLTextAreaElement>('Ficha (JSON)').value)).toMatchObject({ grantedPoints: { skills: 2 } });
+    expect(screen.queryByRole('group', { name: 'Relatório da ficha' })).toBeNull();
   });
 });
 

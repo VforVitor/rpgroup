@@ -13,6 +13,7 @@ import {
   type SheetValidation,
 } from './api.ts';
 import { parseSheet, ReportView } from './SheetReport.tsx';
+import { GrantedPointsFields, XlsxImport } from './systems/naruto-sns-sheet-tools.tsx';
 import { TechniquePicker, toNewTechniques, type PickedTechnique } from './TechniquePicker.tsx';
 
 /** "Kaminari Dama (Canhão), nível 1": o nome personalizado, a entrada do livro e o nível. */
@@ -126,8 +127,9 @@ export function ChangeForm({ apiUrl, accessToken, campaignId, characterId, chara
     setValidation(null);
   }
 
-  async function validate() {
-    const sheet = parseSheet(sheetText);
+  /** Valida a ficha; depois de importar, valida o texto novo antes de o estado atualizar. */
+  async function validate(text = sheetText) {
+    const sheet = parseSheet(text);
     if (sheet === null || sheet === undefined) {
       setValidation('invalid_json');
       return;
@@ -177,10 +179,18 @@ export function ChangeForm({ apiUrl, accessToken, campaignId, characterId, chara
 
   return (
     <form aria-label={`Mudar ficha de ${characterName}`} onSubmit={onSubmit}>
+      <XlsxImport
+        sheetText={sheetText}
+        onImported={(text) => {
+          onSheetText(text);
+          void validate(text);
+        }}
+      />
       <label>
         Ficha (JSON)
         <textarea rows={12} spellCheck={false} value={sheetText} onChange={(e) => { onSheetText(e.target.value); }} />
       </label>
+      <GrantedPointsFields sheetText={sheetText} onSheetText={onSheetText} />
       <button type="button" onClick={() => void validate()}>Validar ficha</button>
       {validation === 'invalid_json' && <p role="alert">A ficha não é um JSON válido.</p>}
       {validation === 'failed' && <p role="alert">Não foi possível validar agora. Tente de novo.</p>}
