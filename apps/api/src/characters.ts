@@ -20,14 +20,18 @@ export type CharacterSummary = {
   visibility: 'public' | 'gm_only';
   ownedByMe: boolean;
   techniques: { name: string; customName: string | null; powerLevel: number | null }[];
+  /** Os números de destaque da ficha, calculados pelo módulo do sistema; null sem ficha. */
+  stats: { label: string; value: number }[] | null;
 };
+/** Como o banco devolve o personagem para a lista: com a ficha, que a rota resume. */
+export type ListedCharacter = Omit<CharacterSummary, 'stats'> & { sheet: unknown };
 
 /** O nome do sistema de regras da campanha, ou null se o usuário não participa dela (RLS). */
 export type GetCampaignRuleset = (user: User, campaignId: string) => Promise<string | null>;
 /** Salva personagem e técnicas numa transação (ADR-51); o RLS decide se o usuário pode. */
 export type CreateCharacter = (user: User, input: NewCharacter) => Promise<{ id: string } | { error: 'forbidden' | 'invalid_technique' }>;
 /** Os personagens da campanha que o usuário vê (o RLS esconde os NPCs ocultos dos jogadores). */
-export type ListCharacters = (user: User, campaignId: string) => Promise<CharacterSummary[]>;
+export type ListCharacters = (user: User, campaignId: string) => Promise<ListedCharacter[]>;
 /** Apaga um personagem; false quando não havia o que apagar ou o RLS não deixou. */
 export type DeleteCharacter = (user: User, campaignId: string, characterId: string) => Promise<boolean>;
 
@@ -77,6 +81,7 @@ const characterRow = z.object({
   kind: z.enum(['pc', 'npc']),
   visibility: z.enum(['public', 'gm_only']),
   owner_user_id: z.uuid().nullable(),
+  sheet: z.unknown(),
   techniques: z.array(
     z.object({ custom_name: z.string().nullable(), power_level: z.int().nullable(), entry: z.object({ name: z.string() }) }),
   ),
@@ -86,7 +91,7 @@ export function supabaseListCharacters(supabaseUrl: string, publishableKey: stri
   return async ({ id: userId, accessToken }, campaignId) => {
     const response = await clientAs(supabaseUrl, publishableKey, accessToken)
       .from('characters')
-      .select('id, name, kind, visibility, owner_user_id, techniques:character_techniques (custom_name, power_level, entry:rule_entries (name))')
+      .select('id, name, kind, visibility, owner_user_id, sheet, techniques:character_techniques (custom_name, power_level, entry:rule_entries (name))')
       .eq('campaign_id', campaignId)
       .order('name');
     if (response.error) throw new Error(`Falha ao listar os personagens: ${response.error.code}`);
@@ -101,6 +106,7 @@ export function supabaseListCharacters(supabaseUrl: string, publishableKey: stri
         visibility: r.visibility,
         ownedByMe: r.owner_user_id === userId,
         techniques: r.techniques.map((t) => ({ name: t.entry.name, customName: t.custom_name, powerLevel: t.power_level })),
+        sheet: r.sheet ?? null,
       }));
   };
 }

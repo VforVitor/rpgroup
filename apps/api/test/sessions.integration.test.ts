@@ -40,7 +40,8 @@ describe('sessões com o Supabase local', () => {
   it('os membros veem as sessões da campanha, da mais recente para a mais antiga', async () => {
     for (const token of [ana, carla]) {
       const { sessions } = (await (await call('GET', base, token)).json()) as Listed;
-      const seed = sessions.filter((s) => s.number <= 2);
+      // As contagens variam com os outros testes, que rodam em paralelo; aqui só o que é do seed.
+      const seed = sessions.filter((s) => s.number <= 2).map(({ id, number, playedOn }) => ({ id, number, playedOn }));
       expect(seed).toEqual([
         { id: expect.any(String) as string, number: 2, playedOn: '2026-11-21' },
         { id: expect.any(String) as string, number: 1, playedOn: '2026-10-17' },

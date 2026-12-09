@@ -162,6 +162,15 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
                 {c.visibility === 'gm_only' ? ' · ' : ''}
                 {c.visibility === 'gm_only' && <span className="badge hidden">oculto</span>}
               </p>
+              {c.stats !== null && (
+                <p className="stats">
+                  {c.stats.map((stat) => (
+                    <span key={stat.label} className="stat">
+                      {stat.label} <strong>{stat.value}</strong>
+                    </span>
+                  ))}
+                </p>
+              )}
               {c.techniques.length > 0 && (
                 <p className="meta">{c.techniques.map(techniqueLabel).join('; ')}</p>
               )}

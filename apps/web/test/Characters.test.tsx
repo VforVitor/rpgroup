@@ -96,6 +96,14 @@ describe('lista de personagens', () => {
     expect(items.map((li) => within(li).queryByRole('button', { name: 'Excluir' }) !== null)).toEqual([true, false]);
   });
 
+  it('mostra os números de destaque da ficha; sem ficha (ou com a API anterior), nada', async () => {
+    const stats = [{ label: 'NC', value: 5 }, { label: 'Vitalidade', value: 44 }, { label: 'Chakra', value: 19 }, { label: 'Iniciativa', value: 8 }];
+    stubApi({ lists: [[{ ...KENJI, stats }, { ...VILAO, stats: null }, { ...VILAO, id: 'd0000000-0000-4000-8000-000000000004', name: 'Antigo' }]] });
+    renderPanel(true);
+    const items = await screen.findAllByRole('listitem');
+    expect(items.map((li) => li.querySelector('.stats')?.textContent ?? null)).toEqual(['NC 5Vitalidade 44Chakra 19Iniciativa 8', null, null]);
+  });
+
   it('o mestre vê o NPC oculto marcado e pode excluir qualquer um', async () => {
     stubApi({ lists: [[KENJI, VILAO]] });
     renderPanel(true);

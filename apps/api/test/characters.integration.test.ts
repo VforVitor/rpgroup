@@ -41,7 +41,7 @@ const SHEET = {
   written: { vitality: 33, esq: 8 },
 };
 
-type Listed = { characters: { id: string; name: string; ownedByMe: boolean; techniques: { name: string; customName: string | null }[] }[] };
+type Listed = { characters: { id: string; name: string; ownedByMe: boolean; techniques: { name: string; customName: string | null }[]; stats: { label: string; value: number }[] | null }[] };
 
 let ana: string;
 let carla: string;
@@ -68,6 +68,10 @@ describe('personagens com o Supabase local', () => {
 
     const mine = ((await (await call('GET', base, carla)).json()) as Listed).characters.find((c) => c.id === id);
     expect(mine).toMatchObject({ name, ownedByMe: true, techniques: [{ name: 'Canhão', customName: 'Disparo de Teste' }] });
+    // A lista traz os números de destaque calculados da ficha guardada, e não a ficha.
+    expect(mine?.stats?.map((stat) => stat.label)).toEqual(['NC', 'Vitalidade', 'Chakra', 'Iniciativa']);
+    expect(mine?.stats?.[0]).toEqual({ label: 'NC', value: SHEET.campaignLevel });
+    expect(mine && 'sheet' in mine).toBe(false);
     const forGm = ((await (await call('GET', base, ana)).json()) as Listed).characters.find((c) => c.id === id);
     expect(forGm?.ownedByMe).toBe(false);
 

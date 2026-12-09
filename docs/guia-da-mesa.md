@@ -109,6 +109,8 @@ Na página da sessão, a aba **Registro** mostra o resumo e os eventos que o mes
 
 Na aba Sessões, use "Nova sessão", com o número e a data em que foi jogada. "Excluir" apaga a sessão, depois de confirmar.
 
+Cada sessão da lista mostra quantas propostas esperam a sua aprovação ("3 pendentes"), "em dia" quando a fila esvaziou e quantas anotações chegaram. Para os jogadores, mostra quantos eventos eles já podem ler e quantas anotações eles enviaram.
+
 ### Personagens e NPCs
 
 Você salva NPCs pela aba Personagens. Em "Tipo", escolha NPC e marque "Oculto dos jogadores" para um NPC secreto. Você também pode mudar a ficha de qualquer personagem, e a mudança fica no histórico.

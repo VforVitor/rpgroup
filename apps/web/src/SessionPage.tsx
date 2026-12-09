@@ -1,43 +1,57 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchCampaigns, fetchSessions, type Campaign, type Session } from './api.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { NotesView } from './Notes.tsx';
 import { paths, type SessionTab } from './router.ts';
 import { RecordView } from './SessionRecord.tsx';
-import { formatDate } from './Sessions.tsx';
+import { formatDate, plural } from './Sessions.tsx';
 
 type Props = { apiUrl: string; accessToken: string; campaignId: string; sessionId: string; tab: SessionTab };
 
 const TAB_LABELS: Record<SessionTab, string> = { registro: 'Registro', anotacoes: 'Anotações' };
 const TAB_ICONS: Record<SessionTab, IconName> = { registro: 'record', anotacoes: 'notes' };
 
-type Step = { label: string; detail: string; tab: SessionTab | null };
+type Step = { label: string; detail: string; tab: SessionTab | null; done: boolean };
+type Counts = Pick<Session, 'notes' | 'pending' | 'approved'>;
 
 /**
  * O caminho de uma sessão, do ponto de vista de quem olha: as anotações viram propostas, o mestre
- * aprova, e só o aprovado e visível chega aos jogadores. A etapa da aba aberta fica marcada.
+ * aprova, e só o aprovado e visível chega aos jogadores. A etapa da aba aberta fica marcada, e as
+ * contagens da sessão (já filtradas pelo RLS na API) dizem o que está feito.
  */
-const STEPS: Record<'gm' | 'player', Step[]> = {
-  gm: [
-    { label: 'Anotações', detail: 'Extraia os eventos', tab: 'anotacoes' },
-    { label: 'Aprovar', detail: 'Revise a fila', tab: 'registro' },
-    { label: 'Jogadores veem', detail: 'Só o aprovado e visível', tab: null },
-  ],
-  player: [
-    { label: 'Anotar', detail: 'Envie o que lembrar', tab: 'anotacoes' },
-    { label: 'Mestre aprova', detail: 'Nada aparece antes', tab: null },
-    { label: 'Ler o registro', detail: 'O que foi aprovado', tab: 'registro' },
-  ],
-};
+export function stepsFor(role: 'gm' | 'player', { notes, pending, approved }: Counts): Step[] {
+  if (role === 'gm') {
+    return [
+      { label: 'Anotações', detail: notes > 0 ? plural(notes, 'anotação', 'anotações') : 'Ainda nenhuma', tab: 'anotacoes', done: notes > 0 },
+      {
+        label: 'Aprovar',
+        detail: pending > 0 ? plural(pending, 'pendente', 'pendentes') : approved > 0 ? 'Fila em dia' : 'Nada na fila',
+        tab: 'registro',
+        done: pending === 0 && approved > 0,
+      },
+      { label: 'Jogadores veem', detail: 'Só o aprovado e visível', tab: null, done: false },
+    ];
+  }
+  return [
+    { label: 'Anotar', detail: notes > 0 ? `Você enviou ${plural(notes, 'anotação', 'anotações')}` : 'Envie o que lembrar', tab: 'anotacoes', done: notes > 0 },
+    { label: 'Mestre aprova', detail: 'Nada aparece antes', tab: null, done: approved > 0 },
+    { label: 'Ler o registro', detail: approved > 0 ? plural(approved, 'evento', 'eventos') : 'Ainda nada aprovado', tab: 'registro', done: false },
+  ];
+}
 
-function SessionSteps({ role, tab, href }: { role: 'gm' | 'player'; tab: SessionTab; href: (t: SessionTab) => string }) {
+type StepsProps = { role: 'gm' | 'player'; counts: Counts; tab: SessionTab; href: (t: SessionTab) => string };
+
+function SessionSteps({ role, counts, tab, href }: StepsProps) {
   return (
     <ol aria-label="Etapas da sessão" className="steps">
-      {STEPS[role].map((step, index) => {
+      {stepsFor(role, counts).map((step, index) => {
         const current = step.tab === tab;
         const content = (
           <>
-            <span className="step-number">{index + 1}</span>
+            <span className="step-number">
+              {step.done ? <Icon name="check" size={14} /> : index + 1}
+              {step.done && <span className="visually-hidden">Feito: </span>}
+            </span>
             <span>
               <strong>{step.label}</strong>
               <span className="step-detail">{step.detail}</span>
@@ -45,7 +59,11 @@ function SessionSteps({ role, tab, href }: { role: 'gm' | 'player'; tab: Session
           </>
         );
         return (
-          <li key={step.label} className={current ? 'current' : undefined} aria-current={current ? 'step' : undefined}>
+          <li
+            key={step.label}
+            className={[current ? 'current' : '', step.done ? 'done' : ''].filter(Boolean).join(' ') || undefined}
+            aria-current={current ? 'step' : undefined}
+          >
             {step.tab === null || current ? <div>{content}</div> : <a href={href(step.tab)}>{content}</a>}
           </li>
         );
@@ -83,6 +101,19 @@ export function SessionPage({ apiUrl, accessToken, campaignId, sessionId, tab }:
     return () => { active = false; };
   }, [apiUrl, accessToken, campaignId, sessionId]);
 
+  // Depois de uma anotação, extração ou aprovação, as contagens das etapas mudam: busca de novo.
+  const refreshCounts = useCallback(() => {
+    fetchSessions(apiUrl, accessToken, campaignId).then(
+      (sessions) => {
+        const updated = sessions.find((s) => s.id === sessionId);
+        setLoad((current) => (current.status === 'ready' && updated ? { ...current, session: updated } : current));
+      },
+      () => {
+        // As etapas ficam como estavam; o resto da página não depende disso.
+      },
+    );
+  }, [apiUrl, accessToken, campaignId, sessionId]);
+
   if (load.status === 'loading') return <p className="loading">Carregando a sessão…</p>;
 
   const backTo = load.status === 'ready' && load.campaign ? load.campaign.name : 'Sessões';
@@ -107,7 +138,7 @@ export function SessionPage({ apiUrl, accessToken, campaignId, sessionId, tab }:
   }
 
   const { campaign, session } = load;
-  const common = { apiUrl, accessToken, campaignId, sessionId, sessionNumber: session.number, isGm: campaign.role === 'gm' };
+  const common = { apiUrl, accessToken, campaignId, sessionId, sessionNumber: session.number, isGm: campaign.role === 'gm', onChanged: refreshCounts };
 
   return (
     <section aria-labelledby="sessao-titulo" className="campaign">
@@ -124,7 +155,7 @@ export function SessionPage({ apiUrl, accessToken, campaignId, sessionId, tab }:
           </p>
         </div>
       </header>
-      <SessionSteps role={campaign.role} tab={tab} href={(t) => paths.sessao(campaignId, sessionId, t)} />
+      <SessionSteps role={campaign.role} counts={session} tab={tab} href={(t) => paths.sessao(campaignId, sessionId, t)} />
       <nav aria-label="Seções da sessão" className="subtabs">
         {(['registro', 'anotacoes'] as const).map((t) => (
           <a key={t} href={paths.sessao(campaignId, sessionId, t)} aria-current={t === tab ? 'page' : undefined}>

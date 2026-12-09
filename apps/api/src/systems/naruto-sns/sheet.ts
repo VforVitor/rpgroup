@@ -339,6 +339,22 @@ function compareWritten(sheet: Sheet, computed: Computed, notes: Partial<Record<
  * Valida uma ficha: confere o formato, recalcula os valores e aponta divergências e regras
  * quebradas. Nunca lança por dado inválido; devolve os problemas.
  */
+/**
+ * Os números de destaque de uma ficha guardada, para o cartão do personagem: o NC e os valores
+ * calculados pelas regras do livro (não os escritos na ficha). null se a ficha não passa no schema.
+ */
+export function summarizeSheet(input: unknown): { label: string; value: number }[] | null {
+  const parsed = sheetSchema.safeParse(input);
+  if (!parsed.success) return null;
+  const { computed } = computeSheet(parsed.data);
+  return [
+    { label: 'NC', value: parsed.data.campaignLevel },
+    { label: 'Vitalidade', value: computed.vitality },
+    { label: 'Chakra', value: computed.chakra },
+    { label: 'Iniciativa', value: computed.initiative },
+  ];
+}
+
 export function validateSheet(input: unknown): SheetResult {
   const parsed = sheetSchema.safeParse(input);
   if (!parsed.success) {

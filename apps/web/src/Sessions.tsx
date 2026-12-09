@@ -6,6 +6,11 @@ import { paths } from './router.ts';
 
 type Props = { apiUrl: string; accessToken: string; campaignId: string; campaignName: string; isGm: boolean };
 
+/** "1 anotação", "3 anotações". */
+export function plural(count: number, one: string, many: string): string {
+  return `${String(count)} ${count === 1 ? one : many}`;
+}
+
 /** "2026-11-21" como "21/11/2026", sem passar por fuso horário. */
 export function formatDate(iso: string): string {
   const [year, month, day] = iso.split('-');
@@ -97,6 +102,7 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
                   {s.playedOn ? ` · ${formatDate(s.playedOn)}` : ''}
                 </span>
               </a>
+              <SessionStatus session={s} isGm={isGm} />
               {isGm &&
                 (confirming === s.id ? (
                   <>
@@ -135,5 +141,21 @@ export function SessionsPanel({ apiUrl, accessToken, campaignId, campaignName, i
       )}
       {error && <p role="alert">{error}</p>}
     </div>
+  );
+}
+
+/**
+ * O que há na sessão para quem olha. O mestre vê o que espera aprovação; o jogador, o que enviou e
+ * o que já pode ler. As contagens chegam filtradas pelo RLS.
+ */
+function SessionStatus({ session, isGm }: { session: Session; isGm: boolean }) {
+  const { notes, pending, approved } = session;
+  return (
+    <span className="session-status">
+      {isGm && pending > 0 && <span className="badge proposed">{plural(pending, 'pendente', 'pendentes')}</span>}
+      {isGm && pending === 0 && approved > 0 && <span className="badge approved">em dia</span>}
+      {!isGm && approved > 0 && <span className="badge public">{plural(approved, 'evento', 'eventos')}</span>}
+      {notes > 0 && <span className="meta">{isGm ? plural(notes, 'anotação', 'anotações') : `você enviou ${String(notes)}`}</span>}
+    </span>
   );
 }

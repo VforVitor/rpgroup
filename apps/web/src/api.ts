@@ -139,6 +139,9 @@ const characterSchema = z.object({
   visibility: z.enum(['public', 'gm_only']),
   ownedByMe: z.boolean(),
   techniques: z.array(z.object({ name: z.string(), customName: z.string().nullable(), powerLevel: z.int().nullable() })),
+  // Os números de destaque da ficha, calculados pelo módulo do sistema na API. O padrão cobre a
+  // API anterior durante o deploy (o site pode publicar antes dela).
+  stats: z.array(z.object({ label: z.string(), value: z.number() })).nullable().default(null),
 });
 export type Character = z.infer<typeof characterSchema>;
 
@@ -221,7 +224,15 @@ export async function deleteCharacter(apiUrl: string, accessToken: string, campa
   if (!res.ok) throw new ApiError(res.status);
 }
 
-const sessionSchema = z.object({ id: z.uuid(), number: z.int(), playedOn: z.string().nullable() });
+// As contagens passam pelo RLS na API: o jogador conta só o que vê. O padrão cobre a API anterior.
+const sessionSchema = z.object({
+  id: z.uuid(),
+  number: z.int(),
+  playedOn: z.string().nullable(),
+  notes: z.int().min(0).default(0),
+  pending: z.int().min(0).default(0),
+  approved: z.int().min(0).default(0),
+});
 export type Session = z.infer<typeof sessionSchema>;
 
 const sessionsUrl = (apiUrl: string, campaignId: string) => `${apiUrl}/campaigns/${encodeURIComponent(campaignId)}/sessions`;
