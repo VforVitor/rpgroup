@@ -302,7 +302,7 @@ export function HistoryView({ apiUrl, accessToken, campaignId, characterId, char
 
   if (error) return <p role="alert">Não foi possível carregar o histórico de {characterName}.</p>;
   if (changes === null) return <p>Carregando o histórico…</p>;
-  if (changes.length === 0) return <p>Nenhuma mudança registrada para {characterName}.</p>;
+  if (changes.length === 0) return <p className="empty">Nenhuma mudança registrada para {characterName}.</p>;
   return (
     <ul aria-label={`Histórico de ${characterName}`}>
       {changes.map((change) => (

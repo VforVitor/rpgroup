@@ -142,7 +142,7 @@ export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionN
     <div role="group" aria-label={`Anotações da sessão ${String(sessionNumber)}`}>
       <p>{isGm ? 'Você vê as anotações de todos os membros.' : 'Sua anotação fica visível só para você e para o mestre.'}</p>
       {notes && notes.length === 0 && (
-        <p>{isGm ? 'Nenhuma anotação desta sessão ainda.' : 'Você ainda não enviou anotações desta sessão.'}</p>
+        <p className="empty">{isGm ? 'Nenhuma anotação desta sessão ainda.' : 'Você ainda não enviou anotações desta sessão.'}</p>
       )}
       {notes && notes.length > 0 && (
         <ul aria-label={`Anotações enviadas na sessão ${String(sessionNumber)}`}>
@@ -154,13 +154,13 @@ export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionN
                   (confirming === note.id ? (
                     <>
                       {' '}
-                      <button type="button" onClick={() => void remove(note.id)}>Confirmar exclusão</button>
+                      <button type="button" className="danger-confirm" onClick={() => void remove(note.id)}>Confirmar exclusão</button>
                       <button type="button" onClick={() => { setConfirming(null); }}>Cancelar</button>
                     </>
                   ) : (
                     <>
                       {' '}
-                      <button type="button" onClick={() => { setConfirming(note.id); }}>Excluir</button>
+                      <button type="button" className="danger" onClick={() => { setConfirming(note.id); }}>Excluir</button>
                     </>
                   ))}
               </p>

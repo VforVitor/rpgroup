@@ -114,7 +114,7 @@ export function RulingsPanel({ apiUrl, accessToken, campaignId, campaignName, is
   return (
     <div role="group" aria-label={`Decisões do mestre em ${campaignName}`}>
       <p>Uma decisão do mestre vale só nesta campanha e, nela, prevalece sobre o texto do livro.</p>
-      {rulings && rulings.length === 0 && <p>Nenhuma decisão do mestre nesta campanha.</p>}
+      {rulings && rulings.length === 0 && <p className="empty">Nenhuma decisão do mestre nesta campanha.</p>}
       {rulings && rulings.length > 0 && (
         <ul aria-label="Decisões">
           {rulings.map((r) => (
@@ -129,13 +129,13 @@ export function RulingsPanel({ apiUrl, accessToken, campaignId, campaignName, is
                   (confirming === r.id ? (
                     <>
                       {' '}
-                      <button type="button" onClick={() => void remove(r.id)}>Confirmar exclusão</button>
+                      <button type="button" className="danger-confirm" onClick={() => void remove(r.id)}>Confirmar exclusão</button>
                       <button type="button" onClick={() => { setConfirming(null); }}>Cancelar</button>
                     </>
                   ) : (
                     <>
                       {' '}
-                      <button type="button" onClick={() => { setConfirming(r.id); }}>Excluir</button>
+                      <button type="button" className="danger" onClick={() => { setConfirming(r.id); }}>Excluir</button>
                     </>
                   ))}
               </p>
@@ -145,6 +145,8 @@ export function RulingsPanel({ apiUrl, accessToken, campaignId, campaignName, is
       )}
 
       {isGm && rulings && (
+        <details className="create">
+          <summary>Nova decisão</summary>
         <form aria-label="Nova decisão" onSubmit={onSubmit}>
           <label>
             Pergunta
@@ -208,6 +210,7 @@ export function RulingsPanel({ apiUrl, accessToken, campaignId, campaignName, is
           </label>
           <button type="submit" disabled={saving}>Cadastrar decisão</button>
         </form>
+        </details>
       )}
       {saved && <p role="status">Decisão cadastrada.</p>}
       {error && <p role="alert">{error}</p>}

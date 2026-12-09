@@ -139,7 +139,7 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
     <div role="group" aria-label={`Personagens de ${campaignName}`}>
       {listError && <p role="alert">Não foi possível carregar ou alterar os personagens.</p>}
       {changed !== null && <p role="status">Mudança em “{changed}” salva.</p>}
-      {characters && characters.length === 0 && <p>Nenhum personagem nesta campanha ainda.</p>}
+      {characters && characters.length === 0 && <p className="empty">Nenhum personagem nesta campanha ainda.</p>}
       {characters && characters.length > 0 && (
         <ul aria-label="Personagens">
           {characters.map((c) => (
@@ -165,13 +165,13 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
                 (confirming === c.id ? (
                   <>
                     {' '}
-                    <button type="button" onClick={() => void remove(c.id)}>Confirmar exclusão</button>
+                    <button type="button" className="danger-confirm" onClick={() => void remove(c.id)}>Confirmar exclusão</button>
                     <button type="button" onClick={() => { setConfirming(null); }}>Cancelar</button>
                   </>
                 ) : (
                   <>
                     {' '}
-                    <button type="button" onClick={() => { setConfirming(c.id); }}>Excluir</button>
+                    <button type="button" className="danger" onClick={() => { setConfirming(c.id); }}>Excluir</button>
                   </>
                 ))}
               {open?.id === c.id && open.view === 'change' && (
@@ -193,6 +193,8 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
         </ul>
       )}
 
+      <details className="create">
+        <summary>Salvar um personagem</summary>
       <form aria-label="Salvar personagem" onSubmit={onSubmit}>
         <label>
           Nome do personagem
@@ -251,6 +253,7 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
           </div>
         )}
       </form>
+      </details>
     </div>
   );
 }

@@ -71,7 +71,7 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
     <section aria-labelledby="campanhas-titulo">
       <h1 id="campanhas-titulo">Campanhas</h1>
       {load.campaigns.length === 0 ? (
-        <p>Você ainda não participa de nenhuma campanha. Entre com o código que o mestre mandou, ou crie uma para consultar o livro do sistema dela.</p>
+        <p className="empty">Você ainda não participa de nenhuma campanha. Entre com o código que o mestre mandou, ou crie uma para consultar o livro do sistema dela.</p>
       ) : (
         <ul aria-label="Suas campanhas">
           {load.campaigns.map((campaign) => (
@@ -86,12 +86,17 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
           ))}
         </ul>
       )}
+      <details className="create" open={load.campaigns.length === 0 ? true : undefined}>
+        <summary>Entrar com um código de convite</summary>
       <JoinCampaign apiUrl={apiUrl} accessToken={accessToken} onJoined={onJoined} />
+      </details>
       {joined !== null && (
         <p role="status">
           Você entrou na campanha “{joined.name}” como jogador. <a href={paths.campanha(joined.id)}>Abrir a campanha</a>
         </p>
       )}
+      <details className="create" open={load.campaigns.length === 0 ? true : undefined}>
+        <summary>Criar uma campanha</summary>
       <form aria-label="Nova campanha" onSubmit={onSubmit}>
         <label>
           Nome da campanha
@@ -107,6 +112,7 @@ export function Campaigns({ apiUrl, accessToken }: { apiUrl: string; accessToken
         </label>
         <button type="submit" disabled={create.status === 'saving' || rulesetId === ''}>Criar campanha</button>
       </form>
+      </details>
       {create.status === 'created' && (
         <p role="status">
           Campanha “{create.name}” criada. Você é o mestre. <a href={paths.campanha(create.id)}>Abrir a campanha</a>

@@ -60,6 +60,19 @@ describe('Campaigns', () => {
     expect(fetchFn).toHaveBeenCalledWith(`${API_URL}/rulesets`, { headers: { Authorization: `Bearer ${TOKEN}` } });
   });
 
+  it('entrar com código e criar campanha ficam recolhidos quando já há campanhas, e abertos quando não há', async () => {
+    stubApi({ campaigns: [{ body: { campaigns: [CAMPAIGN_B] } }] });
+    render(<Campaigns apiUrl={API_URL} accessToken={TOKEN} />);
+    await screen.findByRole('list', { name: 'Suas campanhas' });
+    const summaries = ['Entrar com um código de convite', 'Criar uma campanha'];
+    expect(summaries.map((text) => screen.getByText(text).closest('details')?.open)).toEqual([false, false]);
+    cleanup();
+    stubApi({ campaigns: [{ body: { campaigns: [] } }] });
+    render(<Campaigns apiUrl={API_URL} accessToken={TOKEN} />);
+    await screen.findByText(/Você ainda não participa de nenhuma campanha/);
+    expect(summaries.map((text) => screen.getByText(text).closest('details')?.open)).toEqual([true, true]);
+  });
+
   it('explica por que criar uma campanha quando o usuário não tem nenhuma', async () => {
     stubApi({ campaigns: [{ body: { campaigns: [] } }] });
     render(<Campaigns apiUrl={API_URL} accessToken={TOKEN} />);
