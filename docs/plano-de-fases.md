@@ -121,7 +121,7 @@ As fases futuras são detalhadas quando chegar a vez delas. Detalhar agora seria
 - [x] O mestre escolhe uma anotação e pede a extração (ADR-52), que roda com o JWT dele e propõe eventos, com os participantes ligados aos personagens da campanha, e um resumo da sessão. Toda saída passa pelo schema antes de ser gravada; uma saída inválida não grava nada.
 - [x] Tudo o que a extração propõe nasce `proposed`, e os eventos nascem `gm_only` (ADR-33). Nenhuma proposta aparece para os jogadores antes da aprovação.
 - [x] Um participante citado que não corresponde a nenhum personagem aparece para o mestre como sugestão de NPC e nunca é criado sozinho.
-- [ ] Anotações com instruções escondidas (prompt injection indireto) não mudam a visibilidade nem o status das propostas e não criam nada fora delas; testes com anotações hostis, inclusive enviadas por um jogador.
+- [x] Anotações com instruções escondidas (prompt injection indireto) não mudam a visibilidade nem o status das propostas e não criam nada fora delas; testes com anotações hostis, inclusive enviadas por um jogador.
 - [x] Se o provedor falhar (fora do ar ou no limite do plano gratuito), a anotação não se perde e o mestre pode tentar de novo. O sistema não repete a chamada sozinho.
 - [x] Os logs registram ids, tokens e duração da chamada, nunca o conteúdo das anotações.
 
