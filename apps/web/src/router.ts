@@ -19,12 +19,15 @@ export type Route =
   | { page: 'campanha'; campaignId: string; tab: CampaignTab }
   | { page: 'sessao'; campaignId: string; sessionId: string; tab: SessionTab }
   | { page: 'livro' }
+  | { page: 'ajuda'; section: string | null }
   | { page: 'not_found' };
 
 /** Os endereços de cada tela, para os links. */
 export const paths = {
   campanhas: '#/campanhas',
   livro: '#/livro',
+  /** A página Ajuda, com o guia da mesa; com uma seção, abre nela. */
+  ajuda: (section?: string) => (section === undefined ? '#/ajuda' : `#/ajuda/${section}`),
   campanha: (campaignId: string, tab: CampaignTab = 'sessoes') =>
     tab === 'sessoes' ? `#/campanhas/${campaignId}` : `#/campanhas/${campaignId}/${tab}`,
   sessao: (campaignId: string, sessionId: string, tab: SessionTab = 'registro') =>
@@ -40,6 +43,9 @@ export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '').replace(/\/+$/, '');
   if (path === '' || path === '/campanhas') return { page: 'campanhas' };
   if (path === '/livro') return { page: 'livro' };
+  if (path === '/ajuda') return { page: 'ajuda', section: null };
+  const help = /^\/ajuda\/([a-z0-9-]{1,80})$/.exec(path);
+  if (help?.[1] !== undefined) return { page: 'ajuda', section: help[1] };
   const [, first, campaignId, tab, sessionId, sessionTab, ...rest] = path.split('/');
   if (first !== 'campanhas' || campaignId === undefined || !UUID.test(campaignId) || rest.length > 0) return { page: 'not_found' };
   if (tab === undefined) return { page: 'campanha', campaignId, tab: 'sessoes' };

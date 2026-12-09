@@ -1,4 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
+import { Hint } from './Hint.tsx';
 import { createInvite, fetchInvites, joinCampaign, revokeInvite, type Invite, type NewInvite } from './api.ts';
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -49,6 +50,9 @@ export function InvitePanel({ apiUrl, accessToken, campaignId, campaignName }: P
 
   return (
     <div aria-label={`Convites de ${campaignName}`} role="group">
+      <Hint id="convites" help="criar-a-campanha-e-convidar">
+        O código aparece uma vez só: copie na hora e mande para os jogadores. Ele vale por 7 dias.
+      </Hint>
       <button type="button" disabled={busy} onClick={() => void generate()}>Gerar convite</button>
       {created && (
         <p role="status">

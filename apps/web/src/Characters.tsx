@@ -2,7 +2,9 @@ import { useEffect, useState, type ChangeEvent, type SubmitEvent } from 'react';
 import { deleteCharacter, fetchCharacters, saveCharacter, validateSheet, type Character, type SaveFailure, type SheetValidation } from './api.ts';
 import { ChangeForm, HistoryView, techniqueLabel } from './CharacterChanges.tsx';
 import { parseSheet, ReportView } from './SheetReport.tsx';
+import { EmptyState, Hint } from './Hint.tsx';
 import { GrantedPointsFields, XlsxImport } from './systems/naruto-sns-sheet-tools.tsx';
+import { Avatar, Icon } from './icons.tsx';
 import { TechniquePicker, toNewTechniques, type PickedTechnique } from './TechniquePicker.tsx';
 
 type Props = { apiUrl: string; accessToken: string; campaignId: string; campaignName: string; isGm: boolean };
@@ -141,17 +143,29 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
     <div role="group" aria-label={`Personagens de ${campaignName}`}>
       {listError && <p role="alert">Não foi possível carregar ou alterar os personagens.</p>}
       {changed !== null && <p role="status">Mudança em “{changed}” salva.</p>}
-      {characters && characters.length === 0 && <p className="empty">Nenhum personagem nesta campanha ainda.</p>}
+      <Hint id="personagens" help="salvar-o-seu-personagem">
+        Tem a ficha na planilha Excel da mesa? Importe em “Salvar um personagem”: o app preenche e confere a ficha.
+      </Hint>
+      {characters && characters.length === 0 && (
+        <EmptyState icon="characters" title="Salve o primeiro personagem">
+          Nenhum personagem nesta campanha ainda.
+        </EmptyState>
+      )}
       {characters && characters.length > 0 && (
-        <ul aria-label="Personagens">
+        <ul aria-label="Personagens" className="cards">
           {characters.map((c) => (
             <li key={c.id}>
-              <strong>{c.name}</strong> · {c.kind === 'pc' ? 'PC' : 'NPC'}
-              {c.visibility === 'gm_only' ? ' · oculto' : ''}
-              {c.techniques.length > 0 &&
-                ` · ${c.techniques
-                  .map(techniqueLabel)
-                  .join('; ')}`}
+              <Avatar name={c.name} />
+              <div className="card-body">
+              <p className="card-title">
+                <strong>{c.name}</strong> · <span className={`kind kind-${c.kind}`}>{c.kind === 'pc' ? 'PC' : 'NPC'}</span>
+                {c.visibility === 'gm_only' ? ' · ' : ''}
+                {c.visibility === 'gm_only' && <span className="badge hidden">oculto</span>}
+              </p>
+              {c.techniques.length > 0 && (
+                <p className="meta">{c.techniques.map(techniqueLabel).join('; ')}</p>
+              )}
+              <div className="actions">
               {(c.ownedByMe || isGm) && (
                 <>
                   {' '}
@@ -176,6 +190,7 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
                     <button type="button" className="danger" onClick={() => { setConfirming(c.id); }}>Excluir</button>
                   </>
                 ))}
+              </div>
               {open?.id === c.id && open.view === 'change' && (
                 <ChangeForm
                   apiUrl={apiUrl}
@@ -190,13 +205,17 @@ export function CharactersPanel({ apiUrl, accessToken, campaignId, campaignName,
               {open?.id === c.id && open.view === 'history' && (
                 <HistoryView apiUrl={apiUrl} accessToken={accessToken} campaignId={campaignId} characterId={c.id} characterName={c.name} />
               )}
+              </div>
             </li>
           ))}
         </ul>
       )}
 
       <details className="create">
-        <summary>Salvar um personagem</summary>
+        <summary>
+          <Icon name="plus" size={18} />
+          Salvar um personagem
+        </summary>
       <form aria-label="Salvar personagem" onSubmit={onSubmit}>
         <label>
           Nome do personagem

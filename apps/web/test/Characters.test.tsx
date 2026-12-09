@@ -91,7 +91,8 @@ describe('lista de personagens', () => {
     stubApi();
     renderPanel();
     const items = await screen.findAllByRole('listitem');
-    expect(items[0]?.textContent).toContain('Kenji · PC · Kaminari Dama (Canhão), nível 1');
+    expect(items[0]?.querySelector('.card-title')?.textContent).toBe('Kenji · PC');
+    expect(items[0]?.querySelector('.meta')?.textContent).toBe('Kaminari Dama (Canhão), nível 1');
     expect(items.map((li) => within(li).queryByRole('button', { name: 'Excluir' }) !== null)).toEqual([true, false]);
   });
 
@@ -99,7 +100,7 @@ describe('lista de personagens', () => {
     stubApi({ lists: [[KENJI, VILAO]] });
     renderPanel(true);
     const items = await screen.findAllByRole('listitem');
-    expect(items[1]?.textContent).toContain('Vilão · NPC · oculto');
+    expect(items[1]?.querySelector('.card-title')?.textContent).toBe('Vilão · NPC · oculto');
     expect(items.every((li) => within(li).queryByRole('button', { name: 'Excluir' }) !== null)).toBe(true);
   });
 

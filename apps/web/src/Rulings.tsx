@@ -1,4 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
+import { EmptyState, Hint } from './Hint.tsx';
 import { createRuling, deleteRuling, fetchRulings, fetchSessions, searchRules, type RuleEntry, type Ruling, type Session } from './api.ts';
 import { NoteText } from './Notes.tsx';
 import { kindLabel } from './systems/naruto-sns.ts';
@@ -113,8 +114,17 @@ export function RulingsPanel({ apiUrl, accessToken, campaignId, campaignName, is
 
   return (
     <div role="group" aria-label={`Decisões do mestre em ${campaignName}`}>
-      <p>Uma decisão do mestre vale só nesta campanha e, nela, prevalece sobre o texto do livro.</p>
-      {rulings && rulings.length === 0 && <p className="empty">Nenhuma decisão do mestre nesta campanha.</p>}
+      <p className="note">Uma decisão do mestre vale só nesta campanha e, nela, prevalece sobre o texto do livro.</p>
+      {isGm && (
+        <Hint id="decisoes" help="decisoes-de-regra">
+          Ligue a decisão à regra do livro: ela aparece em destaque para todos quando alguém buscar essa regra.
+        </Hint>
+      )}
+      {rulings && rulings.length === 0 && (
+        <EmptyState icon="rulings" title={isGm ? 'Registre a primeira decisão' : 'Nenhuma decisão ainda'}>
+          Nenhuma decisão do mestre nesta campanha.
+        </EmptyState>
+      )}
       {rulings && rulings.length > 0 && (
         <ul aria-label="Decisões">
           {rulings.map((r) => (

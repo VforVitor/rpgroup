@@ -42,15 +42,15 @@ describe('página da sessão', () => {
     renderPage(GM.id, S2.id);
     expect(await screen.findByRole('heading', { level: 1, name: 'Sessão 2' })).toBeTruthy();
     expect(screen.getByText('Campanha A · jogada em 21/11/2026')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '← Campanha A' }).getAttribute('href')).toBe(`#/campanhas/${GM.id}`);
+    expect(screen.getByRole('link', { name: 'Voltar para Campanha A' }).getAttribute('href')).toBe(`#/campanhas/${GM.id}`);
     expect(fetchFn).toHaveBeenCalledWith(`${API_URL}/campaigns/${GM.id}/sessions`, { headers: { Authorization: `Bearer ${TOKEN}` } });
   });
 
   it('sem data, mostra só a campanha', async () => {
     stubApi();
-    renderPage(GM.id, S1.id);
+    const { container } = renderPage(GM.id, S1.id);
     expect(await screen.findByRole('heading', { level: 1, name: 'Sessão 1' })).toBeTruthy();
-    expect(screen.getByText('Campanha A')).toBeTruthy();
+    expect(container.querySelector('.banner-kicker')?.textContent).toBe('Campanha A');
   });
 
   it('as abas Registro e Anotações têm o próprio endereço, com a atual marcada', async () => {
@@ -61,6 +61,24 @@ describe('página da sessão', () => {
       ['Registro', `#/campanhas/${GM.id}/sessoes/${S2.id}`, null],
       ['Anotações', `#/campanhas/${GM.id}/sessoes/${S2.id}/anotacoes`, 'page'],
     ]);
+  });
+
+  it.each([
+    ['mestre na aba Anotações', 'gm', 'anotacoes', [['1Anotações', null, 'step'], ['2Aprovar', 'registro', null], ['3Jogadores veem', null, null]]],
+    ['mestre na aba Registro', 'gm', 'registro', [['1Anotações', 'anotacoes', null], ['2Aprovar', null, 'step'], ['3Jogadores veem', null, null]]],
+    ['jogador na aba Anotações', 'player', 'anotacoes', [['1Anotar', null, 'step'], ['2Mestre aprova', null, null], ['3Ler o registro', 'registro', null]]],
+    ['jogador na aba Registro', 'player', 'registro', [['1Anotar', 'anotacoes', null], ['2Mestre aprova', null, null], ['3Ler o registro', null, 'step']]],
+  ] as const)('as etapas da sessão: %s', async (_case, role, tab, expected) => {
+    stubApi();
+    renderPage(role === 'gm' ? GM.id : PLAYER.id, S2.id, tab);
+    const steps = await screen.findByRole('list', { name: 'Etapas da sessão' });
+    const base = `#/campanhas/${role === 'gm' ? GM.id : PLAYER.id}/sessoes/${S2.id}`;
+    const href = (t: string | null) => (t === null ? null : t === 'registro' ? base : `${base}/${t}`);
+    expect(
+      within(steps)
+        .getAllByRole('listitem')
+        .map((li) => [(li.querySelector('.step-number')?.textContent ?? '') + (li.querySelector('strong')?.textContent ?? ''), li.querySelector('a')?.getAttribute('href') ?? null, li.getAttribute('aria-current')]),
+    ).toEqual(expected.map(([label, t, current]) => [label, href(t), current]));
   });
 
   it('a aba Registro mostra a fila para o mestre', async () => {
@@ -98,7 +116,7 @@ describe('página da sessão', () => {
     stubApi(new Response(JSON.stringify({ campaigns: [PLAYER] })));
     renderPage(GM.id, S2.id);
     expect(await screen.findByRole('heading', { level: 1, name: 'Sessão não encontrada' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: '← Sessões' }).getAttribute('href')).toBe(`#/campanhas/${GM.id}`);
+    expect(screen.getByRole('link', { name: 'Voltar para Sessões' }).getAttribute('href')).toBe(`#/campanhas/${GM.id}`);
   });
 
   it('avisa quando não consegue carregar', async () => {

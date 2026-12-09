@@ -1,4 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
+import { EmptyState, Hint } from './Hint.tsx';
 import { createNote, deleteNote, extractNote, fetchNotes, type ExtractFailure, type Extracted, type Note } from './api.ts';
 
 type Props = { apiUrl: string; accessToken: string; campaignId: string; sessionId: string; sessionNumber: number; isGm: boolean };
@@ -140,9 +141,20 @@ export function NotesView({ apiUrl, accessToken, campaignId, sessionId, sessionN
 
   return (
     <div role="group" aria-label={`Anotações da sessão ${String(sessionNumber)}`}>
-      <p>{isGm ? 'Você vê as anotações de todos os membros.' : 'Sua anotação fica visível só para você e para o mestre.'}</p>
+      <p className="note">{isGm ? 'Você vê as anotações de todos os membros.' : 'Sua anotação fica visível só para você e para o mestre.'}</p>
+      {isGm ? (
+        <Hint id="anotacoes-mestre" help="registrar-a-sessao-a-partir-das-anotacoes">
+          “Extrair eventos” lê a anotação e propõe os eventos e um resumo. Tudo vai para a fila do Registro, para você aprovar.
+        </Hint>
+      ) : (
+        <Hint id="anotacoes-jogador" help="enviar-as-suas-anotacoes-da-sessao">
+          Escreva o que lembrar da sessão, do seu jeito. O mestre usa as anotações para montar o registro.
+        </Hint>
+      )}
       {notes && notes.length === 0 && (
-        <p className="empty">{isGm ? 'Nenhuma anotação desta sessão ainda.' : 'Você ainda não enviou anotações desta sessão.'}</p>
+        <EmptyState icon="notes" title={isGm ? 'Nenhuma anotação ainda' : 'Envie a sua primeira anotação'}>
+          {isGm ? 'Nenhuma anotação desta sessão ainda.' : 'Você ainda não enviou anotações desta sessão.'}
+        </EmptyState>
       )}
       {notes && notes.length > 0 && (
         <ul aria-label={`Anotações enviadas na sessão ${String(sessionNumber)}`}>

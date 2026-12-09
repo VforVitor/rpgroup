@@ -218,7 +218,7 @@ describe('com sessão', () => {
     expect(screen.queryByText('Olá, Ana')).toBeNull();
   });
 
-  it('abre nas campanhas, com as abas Campanhas e Livro, e a aba atual marcada', async () => {
+  it('abre nas campanhas, com as abas Campanhas, Livro e Ajuda, e a aba atual marcada', async () => {
     stubFetch(200, ME);
     render(<App supabase={fakeSupabase(fakeSession()).client} apiUrl={API_URL} />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Campanhas' })).toBeTruthy();
@@ -227,6 +227,7 @@ describe('com sessão', () => {
     expect(links.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([
       ['Campanhas', '#/campanhas', 'page'],
       ['Livro', '#/livro', null],
+      ['Ajuda', '#/ajuda', null],
     ]);
     expect(screen.queryByRole('heading', { name: 'Livro' })).toBeNull();
   });

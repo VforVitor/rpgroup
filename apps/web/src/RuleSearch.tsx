@@ -1,4 +1,5 @@
 import { useState, type SubmitEvent } from 'react';
+import { Hint } from './Hint.tsx';
 import { searchRules, type RuleEntry } from './api.ts';
 import { NoteText } from './Notes.tsx';
 import { displayFields, kindLabel } from './systems/naruto-sns.ts';
@@ -36,6 +37,9 @@ export function RuleSearch({ apiUrl, accessToken }: { apiUrl: string; accessToke
   return (
     <section aria-labelledby="busca-titulo">
       <h1 id="busca-titulo">Livro</h1>
+      <Hint id="livro" help="buscar-no-livro">
+        Busque por palavras do nome ou do texto da regra, como “canhão” ou “esquiva”. Se o mestre decidiu algo sobre a regra, a decisão aparece antes do texto do livro.
+      </Hint>
       <form role="search" onSubmit={onSubmit}>
         <label>
           Buscar no livro
