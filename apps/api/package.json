@@ -14,8 +14,8 @@
     "validate:sheet": "node scripts/validate-sheet.ts"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.11",
-    "@supabase/supabase-js": "2.120.0",
+    "@hono/node-server": "2.1.13",
+    "@supabase/supabase-js": "2.121.0",
     "hono": "4.13.23",
     "zod": "4.6.7"
   },
